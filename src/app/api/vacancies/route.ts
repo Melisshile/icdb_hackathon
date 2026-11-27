@@ -6,14 +6,19 @@ import { matchVacancy } from "@/lib/matching";
 import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
 import { vacancyListScope } from "@/lib/guards";
+import { publicContractor } from "@/lib/public-view";
 
 /** JOB-3: learners get only vacancies that match their profile. Contractors get their own. */
-export const GET = handle(async () => {
-  const u = await apiUser();
+export const GET = handle(async (req: Request) => {
+  const u = await apiUser(undefined, req);
   if (u.role === "LEARNER") {
-    const all = await prisma.vacancy.findMany({ where: { status: "OPEN", closingDate: { gte: new Date() } }, include: { contractor: true, project: true }, orderBy: { closingDate: "asc" } });
+    const all = await prisma.vacancy.findMany({ where: { status: "OPEN", closingDate: { gte: new Date() } }, include: { contractor: true, project: { select: { id: true, name: true, contractNumber: true, province: true, municipality: true } } }, orderBy: { closingDate: "asc" } });
     const matched = all.map((v) => ({ v, m: matchVacancy(v, u) })).filter((x) => x.m.ok);
-    return ok({ count: matched.length, hiddenNonMatching: all.length - matched.length, vacancies: matched.map((x) => ({ ...x.v, matchReasons: x.m.reasons })) });
+    return ok({
+      count: matched.length,
+      hiddenNonMatching: all.length - matched.length,
+      vacancies: matched.map(({ v, m }) => ({ ...v, contractor: publicContractor(v.contractor), matchReasons: m.reasons })),
+    });
   }
   const scope = vacancyListScope(u.role);
   if (scope === "none") throw new ApiError(403, "Your role is not allowed to do this.");

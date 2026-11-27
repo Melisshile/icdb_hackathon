@@ -11,7 +11,7 @@ import { MapPin, Calendar, Banknote } from "lucide-react";
 export default async function Jobs() {
   const u = await requireUser(["LEARNER"]);
   const [vacancies, mine, consent] = await Promise.all([
-    prisma.vacancy.findMany({ where: { status: "OPEN", closingDate: { gte: new Date() } }, include: { contractor: true, project: true }, orderBy: { closingDate: "asc" } }),
+    prisma.vacancy.findMany({ where: { status: "OPEN", closingDate: { gte: new Date() } }, include: { contractor: { select: { id: true, name: true, cidbGrade: true, province: true } }, project: { select: { id: true, name: true } } }, orderBy: { closingDate: "asc" } }),
     prisma.interest.findMany({ where: { learnerId: u.id } }),
     prisma.consent.findUnique({ where: { userId_partnerId: { userId: u.id, partnerId: CONTRACTOR_PARTNER_ID } } }),
   ]);

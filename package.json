@@ -11,7 +11,7 @@
     "build": "node scripts/prepare-prisma.mjs && prisma generate && node scripts/migrate-if-postgres.mjs && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/rules.test.ts",
+    "test": "tsx --test src/lib/rules.test.ts src/lib/routes.test.ts",
     "postinstall": "node scripts/ensure-env.mjs && node scripts/prepare-prisma.mjs && prisma generate",
     "db:push": "node scripts/prepare-prisma.mjs && prisma db push",
     "db:reset": "node scripts/prepare-prisma.mjs && prisma db push --force-reset && npm run seed",

@@ -1,23 +1,24 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "./db";
+import { sessionSecret } from "./session-token";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
 
 export const GENESIS = "0".repeat(64);
 
-export function auditHash(prevHash: string, row: { seq: number; actorId: string | null; action: string; entityType: string; entityId: string; detail: string; createdAt: Date }): string {
+export function auditHash(prevHash: string, row: { seq: number; actorId: string | null; action: string; entityType: string; entityId: string; detail: string; createdAt: Date }, key: string): string {
   const canonical = JSON.stringify([row.seq, row.actorId, row.action, row.entityType, row.entityId, row.detail, row.createdAt.toISOString(), prevHash]);
-  return createHash("sha256").update(canonical).digest("hex");
+  return createHmac("sha256", key).update(canonical).digest("hex");
 }
 
 type AuditRow = { seq: number; actorId: string | null; action: string; entityType: string; entityId: string; detail: string; createdAt: Date; prevHash: string; hash: string };
 
 /** Pure chain check used by verifyAuditChain and by tests. */
-export function checkAuditChain(rows: AuditRow[]) {
+export function checkAuditChain(rows: AuditRow[], key: string) {
   let prev = GENESIS;
   for (const r of rows) {
-    const expected = auditHash(prev, r);
+    const expected = auditHash(prev, r, key);
     if (r.prevHash !== prev || r.hash !== expected) {
       return { ok: false as const, count: rows.length, brokenAt: r.seq };
     }
@@ -56,7 +57,7 @@ async function writeAudit(
   const prevHash = last?.hash ?? GENESIS;
   const createdAt = entry.at ?? new Date();
   const detail = typeof entry.detail === "string" ? entry.detail : JSON.stringify(entry.detail);
-  const hash = auditHash(prevHash, { seq, actorId: entry.actorId, action: entry.action, entityType: entry.entityType, entityId: entry.entityId, detail, createdAt });
+  const hash = auditHash(prevHash, { seq, actorId: entry.actorId, action: entry.action, entityType: entry.entityType, entityId: entry.entityId, detail, createdAt }, sessionSecret());
   return tx.auditLog.create({
     data: { seq, actorId: entry.actorId, action: entry.action, entityType: entry.entityType, entityId: entry.entityId, detail, prevHash, hash, createdAt },
   });
@@ -73,5 +74,5 @@ export async function audit(
 
 export async function verifyAuditChain() {
   const rows = await prisma.auditLog.findMany({ orderBy: { seq: "asc" } });
-  return checkAuditChain(rows);
+  return checkAuditChain(rows, sessionSecret());
 }

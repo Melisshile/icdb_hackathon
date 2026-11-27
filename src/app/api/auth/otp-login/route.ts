@@ -15,6 +15,6 @@ export const POST = handle(async (req: Request) => {
   if (!user) throw new ApiError(404, "No account for that phone or email yet. Please register.");
   await audit(prisma, { actorId: user.id, action: "SIGN_IN", entityType: "User", entityId: user.id, detail: { method: "otp", channel: c.kind } });
   const res = NextResponse.json({ ok: true, home: ROLE_HOME[user.role as Role] });
-  res.cookies.set(SESSION_COOKIE, createSessionToken(user.id), sessionCookieOptions);
+  res.cookies.set(SESSION_COOKIE, createSessionToken(user.id, user.sessionEpoch), sessionCookieOptions);
   return res;
 });

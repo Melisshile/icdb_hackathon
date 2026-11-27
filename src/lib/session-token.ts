@@ -10,20 +10,43 @@ export function isDemoMode(): boolean {
   return (process.env.DEMO_MODE ?? "true").toLowerCase() !== "false";
 }
 
-/** /demo and one-click sample sign-in. Independent of DEMO_MODE so a hosted site can do both. */
+/**
+ * Sample sign-in. On a laptop it is open unless DEMO_ENABLED=false.
+ * On Vercel it stays closed until DEMO_GATE is set, so the public URL is not an admin login.
+ */
 export function isDemoEnabled(): boolean {
-  return (process.env.DEMO_ENABLED ?? "true").toLowerCase() !== "false";
+  if ((process.env.DEMO_ENABLED ?? "true").toLowerCase() === "false") return false;
+  if (process.env.VERCEL === "1" && !process.env.DEMO_GATE) return false;
+  return true;
+}
+
+export const DEMO_GATE_COOKIE = "cidb_lms_demo_gate";
+
+/** True when /demo can list sample accounts for this request. */
+export function demoAccessGranted(gateCookie: string | undefined): boolean {
+  if (!isDemoEnabled()) return false;
+  const gate = process.env.DEMO_GATE;
+  if (!gate) return process.env.VERCEL !== "1";
+  const expected = demoGateToken(gate);
+  if (!gateCookie) return false;
+  const a = Buffer.from(gateCookie);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+export function demoGateToken(gate = process.env.DEMO_GATE ?? ""): string {
+  return createHmac("sha256", sessionSecret()).update(`demo-gate.${gate}`).digest("base64url");
 }
 
 /**
- * Return the OTP on screen until a real sender is configured.
- * Set OTP_SHOW_CODE=false to force codes off the response.
- * Set SMS_PROVIDER or EMAIL_PROVIDER once a sender is installed.
+ * The one-time code is shown only on the local demo.
+ * A hosted site never puts it in the response. Set OTP_WEBHOOK_URL to deliver it.
  */
 export function revealOtpCode(): boolean {
   if ((process.env.OTP_SHOW_CODE ?? "").toLowerCase() === "false") return false;
-  if (process.env.SMS_PROVIDER || process.env.EMAIL_PROVIDER) return false;
-  return true;
+  if (process.env.VERCEL === "1") return false;
+  if (process.env.SMS_PROVIDER || process.env.EMAIL_PROVIDER || process.env.OTP_WEBHOOK_URL) return false;
+  return isDemoMode();
 }
 
 /** HMAC key for the session cookie and for hashed OTP codes. */
@@ -50,23 +73,37 @@ function sign(payload: string): string {
   return createHmac("sha256", sessionSecret()).update(payload).digest("base64url");
 }
 
-export function createSessionToken(userId: string): string {
+export function createSessionToken(userId: string, epoch = 0): string {
   const exp = Math.floor(Date.now() / 1000) + MAX_AGE;
-  const payload = `${userId}.${exp}`;
+  const payload = `${userId}.${epoch}.${exp}`;
   return `${payload}.${sign(payload)}`;
 }
 
-export function readSessionToken(token: string | undefined): string | null {
+export function readSessionToken(token: string | undefined): { userId: string; epoch: number } | null {
   if (!token) return null;
   const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  const [userId, exp, sig] = parts as [string, string, string];
-  const expected = sign(`${userId}.${exp}`);
+  if (parts.length !== 4) return null;
+  const [userId, epochText, exp, sig] = parts as [string, string, string, string];
+  const epoch = Number(epochText);
+  if (!Number.isInteger(epoch) || epoch < 0) return null;
+  const expected = sign(`${userId}.${epoch}.${exp}`);
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
   if (Number(exp) < Math.floor(Date.now() / 1000)) return null;
-  return userId;
+  return { userId, epoch };
+}
+
+export function cookieValue(header: string | null, name: string): string | undefined {
+  if (!header) return undefined;
+  for (const part of header.split(";")) {
+    const trimmed = part.trim();
+    const eq = trimmed.indexOf("=");
+    if (eq === -1) continue;
+    if (trimmed.slice(0, eq) !== name) continue;
+    return decodeURIComponent(trimmed.slice(eq + 1));
+  }
+  return undefined;
 }
 
 export const sessionCookieOptions = {

@@ -108,12 +108,14 @@ test("sign-off digest covers the verified entry and changes when hours change", 
 test("audit hash chain detects a rewritten row", () => {
   const createdAt = new Date("2026-04-01T00:00:00.000Z");
   const first = { seq: 1, actorId: "a", action: "SIGN_IN", entityType: "User", entityId: "a", detail: "{}", createdAt, prevHash: GENESIS, hash: "" };
-  first.hash = auditHash(GENESIS, first);
+  const key = "audit-test-key";
+  first.hash = auditHash(GENESIS, first, key);
   const second = { seq: 2, actorId: "a", action: "ENTRY_SUBMITTED", entityType: "LogbookEntry", entityId: "e", detail: "{}", createdAt, prevHash: first.hash, hash: "" };
-  second.hash = auditHash(first.hash, second);
-  assert.equal(checkAuditChain([first, second]).ok, true);
+  second.hash = auditHash(first.hash, second, key);
+  assert.equal(checkAuditChain([first, second], key).ok, true);
   const tampered = { ...second, detail: "{\"hours\":99}", hash: second.hash };
-  assert.equal(checkAuditChain([first, tampered]).ok, false);
+  assert.equal(checkAuditChain([first, tampered], key).ok, false);
+  assert.equal(checkAuditChain([first, second], "other-key").ok, false);
 });
 
 test("logbook list scope ignores learner ids outside the allow-list", () => {
@@ -162,6 +164,8 @@ test("demo door, OTP preview, and hosted cookies stay separate", () => {
     EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
     COOKIE_SECURE: process.env.COOKIE_SECURE,
     VERCEL: process.env.VERCEL,
+    DEMO_GATE: process.env.DEMO_GATE,
+    OTP_WEBHOOK_URL: process.env.OTP_WEBHOOK_URL,
   };
   const restore = () => {
     for (const [key, value] of Object.entries(saved)) {
@@ -169,11 +173,14 @@ test("demo door, OTP preview, and hosted cookies stay separate", () => {
       else process.env[key] = value;
     }
   };
-  process.env.DEMO_MODE = "false";
+  process.env.DEMO_MODE = "true";
   process.env.DEMO_ENABLED = "true";
+  delete process.env.VERCEL;
   delete process.env.SMS_PROVIDER;
   delete process.env.EMAIL_PROVIDER;
   delete process.env.OTP_SHOW_CODE;
+  delete process.env.OTP_WEBHOOK_URL;
+  delete process.env.DEMO_GATE;
   assert.equal(isDemoEnabled(), true);
   assert.equal(revealOtpCode(), true);
   process.env.SMS_PROVIDER = "twilio";
@@ -186,6 +193,10 @@ test("demo door, OTP preview, and hosted cookies stay separate", () => {
   delete process.env.COOKIE_SECURE;
   process.env.VERCEL = "1";
   process.env.DEMO_MODE = "true";
+  delete process.env.DEMO_GATE;
+  process.env.DEMO_ENABLED = "true";
+  assert.equal(isDemoEnabled(), false);
+  assert.equal(revealOtpCode(), false);
   assert.equal(sessionCookieSecure(), true);
   restore();
 });

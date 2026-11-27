@@ -8,6 +8,7 @@ const PUBLIC_EXACT = new Set([
   "/api/auth/otp-login",
   "/api/auth/register",
   "/api/auth/demo-login",
+  "/api/auth/demo-gate",
   "/api/auth/logout",
 ]);
 
@@ -26,8 +27,8 @@ function isPublicApi(pathname: string): boolean {
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (isPublicApi(pathname)) return NextResponse.next();
-  const userId = readSessionToken(request.cookies.get(SESSION_COOKIE)?.value);
-  if (!userId) return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  const session = readSessionToken(request.cookies.get(SESSION_COOKIE)?.value);
+  if (!session) return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
   return NextResponse.next();
 }
 

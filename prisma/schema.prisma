@@ -47,6 +47,7 @@ model User {
   ageBand                String? // YOUTH (18-35) | ADULT | DECLINED
   registeredVia          String   @default("SELF") // SELF | ASSISTED | SEED
   demoPersona            Boolean  @default(false) // sample account used by /demo; real registrations stay false
+  sessionEpoch           Int      @default(0) // bumped on sign-out so older cookies stop working
   eligibilityStatus      String   @default("PENDING") // PENDING | VERIFIED (sample check only)
   title                  String? // PersonUpload "Title" (Mr, Ms, Dr...) or mentor post-nominal
   firstName              String?

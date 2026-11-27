@@ -117,6 +117,6 @@ export const POST = handle(async (req: Request) => {
   if (user.mentorId) await notify(prisma, user.mentorId, `${user.name} registered and linked to you as mentor.`, `/learners/${user.id}`);
 
   const res = NextResponse.json({ ok: true, userId: user.id, learnerNumber: user.learnerNumber, assisted, home: assisted ? `/learners/${user.id}` : "/home?welcome=1" });
-  if (!assisted) res.cookies.set(SESSION_COOKIE, createSessionToken(user.id), sessionCookieOptions);
+  if (!assisted) res.cookies.set(SESSION_COOKIE, createSessionToken(user.id, user.sessionEpoch), sessionCookieOptions);
   return res;
 });

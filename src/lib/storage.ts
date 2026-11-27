@@ -1,13 +1,13 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, extname } from "node:path";
+import { join } from "node:path";
+import { sniffMime } from "./upload-type";
 
 /**
- * Evidence is stored on local disk (storage/uploads) and streamed through an
- * access-checked API route, never from /public, so only the learner, their mentor,
- * cidb admins and consented partners can open it (POPIA, SEC-1).
- * Swap this module for Azure Blob / S3 in production.
+ * Evidence bytes are stored on the evidence row. A local copy is also written
+ * under storage/uploads when this is not running on Vercel. The route checks
+ * the bytes, not the browser's MIME type, and does not accept SVG.
  */
 export const UPLOAD_DIR = join(process.cwd(), "storage", "uploads");
 
@@ -15,7 +15,6 @@ export const ALLOWED_TYPES: Record<string, string> = {
   "image/jpeg": ".jpg",
   "image/png": ".png",
   "image/webp": ".webp",
-  "image/svg+xml": ".svg",
   "application/pdf": ".pdf",
   "text/plain": ".txt",
 };
@@ -23,11 +22,11 @@ export const ALLOWED_TYPES: Record<string, string> = {
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 export async function saveUpload(file: File) {
-  const mime = file.type || "application/octet-stream";
-  const ext = ALLOWED_TYPES[mime] ?? extname(file.name).toLowerCase();
-  if (!ALLOWED_TYPES[mime]) throw new Error("Only photos (JPG, PNG, WEBP), PDF or text files can be uploaded.");
   if (file.size > MAX_UPLOAD_BYTES) throw new Error("File is larger than 5 MB. Please use a smaller photo or document.");
   const buf = Buffer.from(await file.arrayBuffer());
+  const mime = sniffMime(buf);
+  const ext = mime ? ALLOWED_TYPES[mime] : "";
+  if (!mime || !ext) throw new Error("Only photos (JPG, PNG, WEBP), PDF or plain text can be uploaded.");
   const sha256 = createHash("sha256").update(buf).digest("hex");
   const storedName = `${Date.now()}-${randomBytes(6).toString("hex")}${ext}`;
   // Vercel functions have no durable disk. The bytes column is what production reads.

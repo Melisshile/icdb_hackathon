@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { prisma } from "./db";
 import { ROLE_HOME, type Role } from "./constants";
-import { readSessionToken, SESSION_COOKIE } from "./session-token";
+import { cookieValue, readSessionToken, SESSION_COOKIE } from "./session-token";
 
 export {
   SESSION_COOKIE,
@@ -18,14 +18,25 @@ export {
   sessionCookieSecure,
 } from "./session-token";
 
-export async function getSessionUser() {
-  const store = await cookies();
-  const userId = readSessionToken(store.get(SESSION_COOKIE)?.value);
-  if (!userId) return null;
-  return prisma.user.findUnique({
-    where: { id: userId },
+async function sessionCookie(req?: Request): Promise<string | undefined> {
+  if (req) return cookieValue(req.headers.get("cookie"), SESSION_COOKIE);
+  try {
+    const store = await cookies();
+    return store.get(SESSION_COOKIE)?.value;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function getSessionUser(req?: Request) {
+  const session = readSessionToken(await sessionCookie(req));
+  if (!session) return null;
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
     include: { partner: true, contractor: true, template: true, mentor: true, institution: true, professionalBody: true },
   });
+  if (!user || user.sessionEpoch !== session.epoch) return null;
+  return user;
 }
 
 export type SessionUser = NonNullable<Awaited<ReturnType<typeof getSessionUser>>>;
@@ -45,8 +56,8 @@ export class ApiError extends Error {
 }
 
 /** For route handlers: throws ApiError(401/403) that `handle` converts to JSON. */
-export async function apiUser(roles?: Role[]): Promise<SessionUser> {
-  const user = await getSessionUser();
+export async function apiUser(roles?: Role[], req?: Request): Promise<SessionUser> {
+  const user = await getSessionUser(req);
   if (!user) throw new ApiError(401, "Please sign in first.");
   if (roles && !roles.includes(user.role as Role)) throw new ApiError(403, "Your role is not allowed to do this.");
   return user;

@@ -36,7 +36,7 @@ DEMO_ENABLED=true
 SESSION_SECRET=a-long-random-string-you-keep-secret
 ```
 
-Leave `DEMO_ENABLED=true` for the summit so judges can open `/demo`. Set it to `false` when the sample door should close. Real registration on `/` keeps working either way.
+Leave `DEMO_ENABLED=true` for the summit and set `DEMO_GATE` to a passphrase you tell the judges in the room. On Vercel, `/demo` stays closed until that passphrase is set, so the public URL is not an admin login. Set `DEMO_ENABLED=false` when the sample door should close. Real registration on `/` keeps working either way. Hosted sign-in does not return the one-time code. Set `OTP_WEBHOOK_URL` when you connect SMS or email.
 
 The Vercel build runs `prisma migrate deploy` when `DATABASE_URL` starts with `postgres`. It does not seed. After the first successful deploy, load the sample personas once from this laptop (this wipes that database):
 
