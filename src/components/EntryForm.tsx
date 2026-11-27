@@ -32,6 +32,7 @@ export function EntryForm({ outcomes, guidance, projects }: { outcomes: Outcome[
     e.preventDefault();
     setErr(null);
     if (!outcome) return setErr("Choose which outcome this work counts towards.");
+    if (!(hrs >= 0.5 && hrs <= 168)) return setErr("Hours must be between 0.5 and 168.");
     const clientRef = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const payload = { date, activity, outcomeCode: outcome, hours: hrs, notes, projectId, clientRef };
     const saveOffline = () => {

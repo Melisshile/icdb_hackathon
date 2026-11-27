@@ -5,17 +5,19 @@ import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
 import { parseOutcomes } from "@/lib/templates";
 import { visibleLearnerIds } from "@/lib/access";
+import { duplicateForCaller, learnerListScope } from "@/lib/guards";
+import { parseHours } from "@/lib/hours-input";
 
 /** GET: entries the caller may see (SEC-1). Optional ?status=PENDING&learnerId= */
 export const GET = handle(async (req: Request) => {
   const u = await apiUser();
   const url = new URL(req.url);
   const ids = await visibleLearnerIds(u);
-  const learnerId = url.searchParams.get("learnerId");
+  const scope = learnerListScope(ids, url.searchParams.get("learnerId"));
+  if (scope === "none") return ok({ count: 0, entries: [] });
   const status = url.searchParams.get("status");
   const where = {
-    ...(ids === "ALL" ? {} : { learnerId: { in: ids } }),
-    ...(learnerId ? { learnerId } : {}),
+    ...scope,
     ...(status ? { status } : {}),
     ...(u.role === "MENTOR" ? { mentorId: u.id } : {}),
   };
@@ -31,15 +33,18 @@ export const POST = handle(async (req: Request) => {
   const date = new Date(str(b.date, "Date"));
   if (isNaN(date.getTime())) throw new ApiError(422, "Date is not valid.");
   if (date.getTime() > Date.now() + 86400000) throw new ApiError(422, "You cannot log work in the future.");
-  const hours = Number(b.hours);
-  if (!(hours > 0 && hours <= 24 * 7)) throw new ApiError(422, "Hours must be between 0.5 and 168.");
+  const hours = parseHours(Number(b.hours));
+  if (hours == null) throw new ApiError(422, "Hours must be between 0.5 and 168.");
   const outcomes = parseOutcomes(u.template.outcomes);
   const outcomeCode = str(b.outcomeCode, "Competency / outcome");
   if (!outcomes.some((o) => o.code === outcomeCode)) throw new ApiError(422, "Choose an outcome from your logbook template.");
   const clientRef = b.clientRef ? str(b.clientRef, "clientRef", { max: 64 }) : null;
   if (clientRef) {
     const dup = await prisma.logbookEntry.findUnique({ where: { clientRef } });
-    if (dup) return ok({ entry: dup, duplicate: true }, 409);
+    if (dup) {
+      if (duplicateForCaller(u.id, dup.learnerId) === "foreign") throw new ApiError(409, "That offline reference is already used.");
+      return ok({ duplicate: true, entry: dup });
+    }
   }
   let projectId: string | null = b.projectId || null;
   if (!projectId) {
@@ -55,7 +60,7 @@ export const POST = handle(async (req: Request) => {
       date,
       activity: str(b.activity, "Activity", { max: 400 }),
       outcomeCode,
-      hours: Math.round(hours * 2) / 2,
+      hours,
       notes: str(b.notes, "Notes", { required: false, max: 1000 }),
       clientRef,
       capturedOffline: !!b.capturedOffline,

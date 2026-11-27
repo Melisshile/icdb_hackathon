@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { progressFrom } from "@/lib/progress";
 import { Card, PageHeader, Progress, Badge, Empty } from "@/components/ui";
-import { hours, fmtDate } from "@/lib/format";
+import { hours } from "@/lib/format";
 import { NOTIONAL_COST } from "@/lib/constants";
 
 export default async function ContractorLearners() {
@@ -11,7 +11,11 @@ export default async function ContractorLearners() {
   const cid = u.contractorId ?? "-";
   const [placements, interests] = await Promise.all([
     prisma.placement.findMany({ where: { project: { contractorId: cid } }, orderBy: { startDate: "desc" }, include: { project: true, supervisor: true, learner: { include: { template: true, entries: { include: { evidence: { select: { id: true } } } }, placements: true } } } }),
-    prisma.interest.findMany({ where: { vacancy: { contractorId: cid } }, include: { vacancy: true, learner: true }, orderBy: { createdAt: "desc" } }),
+    prisma.interest.findMany({
+      where: { vacancy: { contractorId: cid } },
+      include: { vacancy: { select: { title: true } }, learner: { select: { id: true, name: true, learnerNumber: true, discipline: true, level: true, entries: { where: { status: "APPROVED" }, select: { hours: true } } } } },
+      orderBy: { createdAt: "desc" },
+    }),
   ]);
   return (
     <div className="space-y-4">
@@ -26,7 +30,7 @@ export default async function ContractorLearners() {
       </Card>
       <Card title={`Expressed interest in your vacancies (${interests.length})`}>
         {interests.length === 0 ? <p className="text-sm text-slate-500">No interest yet.</p> : (
-          <ul className="divide-y divide-slate-100 text-sm">{interests.map((i) => <li key={i.id} className="flex flex-wrap justify-between gap-2 py-2"><span><Link className="font-semibold hover:underline" href={`/learners/${i.learnerId}`}>{i.learner.name}</Link> - {i.vacancy.title}</span><span className="text-xs text-slate-500">{i.learner.discipline} - {i.learner.province} - {fmtDate(i.createdAt)}</span></li>)}</ul>
+          <ul className="divide-y divide-slate-100 text-sm">{interests.map((i) => <li key={i.id} className="flex flex-wrap justify-between gap-2 py-2"><span><Link className="font-semibold hover:underline" href={`/learners/${i.learnerId}`}>{i.learner.name}</Link><span className="text-slate-500"> - {i.learner.learnerNumber}</span> - {i.vacancy.title}</span><span className="text-xs text-slate-500">{i.learner.discipline} - {i.learner.level} - {hours(i.learner.entries.reduce((sum, entry) => sum + entry.hours, 0))} verified</span></li>)}</ul>
         )}
       </Card>
     </div>

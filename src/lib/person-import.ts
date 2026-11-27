@@ -2,7 +2,7 @@ import { prisma } from "./db";
 import { audit } from "./audit";
 import { checkSaId, hashId, maskId } from "./said";
 import { PERSON_UPLOAD_LISTS } from "./cidb-person-template";
-import { nextLearnerNumber } from "./learner-number";
+import { withLearnerNumber } from "./learner-number";
 
 export type ImportDefaults = { learnerType: string; discipline: string; level: string; mentorId?: string | null; templateId?: string | null };
 
@@ -61,7 +61,7 @@ export async function importPersons(rows: Record<string, string>[], actorId: str
     }
     const pref = r.AddressPreference || "Physical Current Address";
     const pre = pref === "Postal Address" ? "Postal" : pref === "Physical Home Address" ? "PhysicalHome" : "PhysicalCurrent";
-    const user = await prisma.user.create({
+    const user = await withLearnerNumber((learnerNumber) => prisma.user.create({
       data: {
         role: "LEARNER",
         name: `${first} ${surname}`,
@@ -89,11 +89,11 @@ export async function importPersons(rows: Record<string, string>[], actorId: str
         level: defaults.level,
         mentorId: defaults.mentorId || null,
         templateId: defaults.templateId || null,
-        learnerNumber: await nextLearnerNumber(),
+        learnerNumber,
         registeredVia: "ASSISTED",
         eligibilityStatus: eligibility,
       },
-    });
+    }));
     created++;
     createdIds.push(user.id);
   }

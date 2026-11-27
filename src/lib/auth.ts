@@ -1,52 +1,20 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { prisma } from "./db";
 import { ROLE_HOME, type Role } from "./constants";
+import { readSessionToken, SESSION_COOKIE } from "./session-token";
 
-export const SESSION_COOKIE = "cidb_lms_session";
-const MAX_AGE = 60 * 60 * 12; // 12 hours
-
-function secret(): string {
-  return process.env.SESSION_SECRET || "team-mhile-cidb-lms-demo-secret-change-me";
-}
-
-export function isDemoMode(): boolean {
-  return (process.env.DEMO_MODE ?? "true").toLowerCase() !== "false";
-}
-
-function sign(payload: string): string {
-  return createHmac("sha256", secret()).update(payload).digest("base64url");
-}
-
-export function createSessionToken(userId: string): string {
-  const exp = Math.floor(Date.now() / 1000) + MAX_AGE;
-  const payload = `${userId}.${exp}`;
-  return `${payload}.${sign(payload)}`;
-}
-
-export function readSessionToken(token: string | undefined): string | null {
-  if (!token) return null;
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  const [userId, exp, sig] = parts as [string, string, string];
-  const expected = sign(`${userId}.${exp}`);
-  const a = Buffer.from(sig);
-  const b = Buffer.from(expected);
-  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
-  if (Number(exp) < Math.floor(Date.now() / 1000)) return null;
-  return userId;
-}
-
-export const sessionCookieOptions = {
-  httpOnly: true,
-  sameSite: "lax" as const,
-  path: "/",
-  maxAge: MAX_AGE,
-  secure: false, // the demo runs on http://localhost at the venue; set true behind HTTPS
-};
+export {
+  SESSION_COOKIE,
+  createSessionToken,
+  readSessionToken,
+  sessionCookieOptions,
+  isDemoMode,
+  sessionSecret,
+  sessionCookieSecure,
+} from "./session-token";
 
 export async function getSessionUser() {
   const store = await cookies();

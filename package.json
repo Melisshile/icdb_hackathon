@@ -11,6 +11,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/lib/rules.test.ts",
     "postinstall": "node scripts/ensure-env.mjs && prisma generate",
     "db:push": "prisma db push",
     "db:reset": "prisma db push --force-reset && npm run seed",

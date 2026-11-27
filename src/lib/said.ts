@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { sessionSecret } from "./session-token";
 
 /** South African ID number check (YYMMDD SSSS C A Z, Luhn checksum) - REG-5 on sample data only. */
 export function checkSaId(id: string, now = new Date()) {
@@ -25,7 +26,7 @@ export function checkSaId(id: string, now = new Date()) {
 }
 
 export function hashId(id: string): string {
-  return createHmac("sha256", (process.env.SESSION_SECRET || "team-mhile") + ":id").update(id.replace(/\s/g, "")).digest("hex");
+  return createHmac("sha256", sessionSecret() + ":id").update(id.replace(/\s/g, "")).digest("hex");
 }
 
 export function maskId(id: string): string {

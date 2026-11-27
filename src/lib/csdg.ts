@@ -52,6 +52,7 @@ export function computeCsdg(project: ProjectLike, placements: PlacementLike[], n
   let achievedUnemployed = 0;
   let plannedTotal = 0;
   const byMethod: Record<number, { people: number; achieved: number; planned: number }> = { 1: z(), 2: z(), 3: z(), 4: z() };
+  const people = new Map<number, Set<string>>();
 
   for (const p of placements) {
     const cost = monthlyCost(p);
@@ -61,9 +62,15 @@ export function computeCsdg(project: ProjectLike, placements: PlacementLike[], n
     else achievedUnemployed += toDate;
     plannedTotal += planned;
     const m = byMethod[p.method] ?? (byMethod[p.method] = z());
-    m.people += 1;
+    const seen = people.get(p.method) ?? new Set<string>();
+    seen.add(p.learnerId);
+    people.set(p.method, seen);
     m.achieved += toDate;
     m.planned += planned;
+  }
+  for (const [method, seen] of people) {
+    const m = byMethod[method];
+    if (m) m.people = seen.size;
   }
 
   const employedCap = target * EMPLOYED_CAP;

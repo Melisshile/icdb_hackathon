@@ -1,6 +1,11 @@
-import { randomInt } from "node:crypto";
+import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { prisma } from "./db";
 import { ApiError } from "./auth";
+import { sessionSecret } from "./session-token";
+
+const OTP_WINDOW_MS = 10 * 60 * 1000;
+const MAX_ISSUES = 5;
+const MAX_ATTEMPTS = 5;
 
 export function normaliseContact(raw: string): { kind: "email" | "phone"; value: string } {
   const v = raw.trim();
@@ -15,14 +20,39 @@ export function normaliseContact(raw: string): { kind: "email" | "phone"; value:
   return { kind: "phone", value: d };
 }
 
+function hashOtp(contact: string, code: string): string {
+  return createHmac("sha256", sessionSecret()).update(`otp:${contact}:${code.trim()}`).digest("hex");
+}
+
+function sameHash(stored: string, computed: string): boolean {
+  const a = Buffer.from(stored);
+  const b = Buffer.from(computed);
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
 export async function issueOtp(contact: string) {
+  const since = new Date(Date.now() - OTP_WINDOW_MS);
+  const recent = await prisma.otpChallenge.count({ where: { contact, createdAt: { gt: since } } });
+  if (recent >= MAX_ISSUES) throw new ApiError(429, "Too many codes. Wait a few minutes and try again.");
   const code = String(randomInt(100000, 999999));
-  await prisma.otpChallenge.create({ data: { contact, code, expiresAt: new Date(Date.now() + 10 * 60000) } });
+  await prisma.otpChallenge.create({
+    data: { contact, code: hashOtp(contact, code), attempts: 0, expiresAt: new Date(Date.now() + OTP_WINDOW_MS) },
+  });
   return code;
 }
 
 export async function consumeOtp(contact: string, code: string) {
   const ch = await prisma.otpChallenge.findFirst({ where: { contact, used: false, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
-  if (!ch || ch.code !== code.trim()) throw new ApiError(422, "The code is wrong or has expired. Ask for a new code.");
+  if (!ch) throw new ApiError(422, "The code is wrong or has expired. Ask for a new code.");
+  if (ch.attempts >= MAX_ATTEMPTS) {
+    await prisma.otpChallenge.update({ where: { id: ch.id }, data: { used: true } });
+    throw new ApiError(422, "Too many attempts. Ask for a new code.");
+  }
+  if (!sameHash(ch.code, hashOtp(contact, code))) {
+    const attempts = ch.attempts + 1;
+    await prisma.otpChallenge.update({ where: { id: ch.id }, data: { attempts, used: attempts >= MAX_ATTEMPTS } });
+    throw new ApiError(422, attempts >= MAX_ATTEMPTS ? "Too many attempts. Ask for a new code." : "The code is wrong or has expired. Ask for a new code.");
+  }
   await prisma.otpChallenge.update({ where: { id: ch.id }, data: { used: true } });
 }

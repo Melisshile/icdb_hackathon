@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { auditHash, checkAuditChain, GENESIS } from "./audit";
+import { bnlKeyMatches } from "./bnl-mock";
+import { computeCsdg } from "./csdg";
+import { duplicateForCaller, learnerListScope, registrationMentorId, vacancyListScope } from "./guards";
+import { formatLearnerNumber, isLearnerNumberConflict } from "./learner-number";
+import { Prisma } from "@prisma/client";
+import { parseHours } from "./hours-input";
+import { matchVacancy } from "./matching";
+import { activeLearnerKey } from "./placement";
+import { checkSaId } from "./said";
+import { DEMO_SESSION_SECRET, sessionSecret } from "./session-token";
+import { signOffDigest } from "./signoff";
+
+const now = new Date("2026-12-31T00:00:00.000Z");
+const start = new Date("2020-01-01T00:00:00.000Z");
+
+function placement(over: Partial<{ id: string; learnerId: string; method: number; category: string; employed: boolean; months: number }>) {
+  return {
+    id: "p",
+    learnerId: "learner-a",
+    method: 4,
+    category: "M4_360",
+    employed: false,
+    months: 6,
+    startDate: start,
+    endDate: null,
+    status: "ACTIVE",
+    ...over,
+  };
+}
+
+test("CSDG counts a person once per method and applies the employed cap", () => {
+  const doubled = computeCsdg(
+    { contractValue: 65_700_000, classOfWorks: "GB", durationMonths: 12, startDate: start },
+    [placement({ learnerId: "learner-a" }), placement({ id: "p2", learnerId: "learner-a" })],
+    now,
+  );
+  assert.equal(doubled.target, 328_500);
+  assert.equal(doubled.beneficiaries, 1);
+  assert.equal(doubled.byMethod[4].people, 1);
+
+  const capped = computeCsdg(
+    { contractValue: 2_000_000, classOfWorks: "GB", durationMonths: 12, startDate: start },
+    [
+      placement({ learnerId: "employed", method: 1, category: "M1_OCC", employed: true, months: 12 }),
+      placement({ id: "u", learnerId: "unemployed", method: 2, category: "M2_TVET", employed: false, months: 0.01 }),
+    ],
+    now,
+  );
+  assert.equal(capped.target, 10_000);
+  assert.equal(capped.employedCapOk, false);
+  assert.ok(capped.employedCounted <= capped.target * 0.33 + 0.001);
+  assert.ok(capped.achieved < capped.achievedEmployed + capped.target);
+});
+
+test("SA ID checksum, date and gender", () => {
+  const ok = checkSaId("8001015009087", new Date("2026-06-01T00:00:00.000Z"));
+  assert.equal(ok.valid, true);
+  if (ok.valid) {
+    assert.equal(ok.gender, "Male");
+    assert.equal(ok.citizen, "South Africa");
+    assert.equal(ok.youth, false);
+  }
+  assert.equal(checkSaId("8001015009088").valid, false);
+  assert.equal(checkSaId("800101500908").valid, false);
+});
+
+test("vacancy targeting requires every non-empty rule", () => {
+  const open = matchVacancy({ targetDisciplines: "", targetLevels: "", targetProvinces: "", targetLearnerTypes: "" }, { discipline: null, level: null, province: null, learnerType: null });
+  assert.equal(open.ok, true);
+  const match = matchVacancy(
+    { targetDisciplines: "Civil Engineering,Quantity Surveying", targetLevels: "", targetProvinces: "Limpopo", targetLearnerTypes: "CANDIDATE" },
+    { discipline: "Quantity Surveying", level: "BTech", province: "Limpopo", learnerType: "CANDIDATE" },
+  );
+  assert.equal(match.ok, true);
+  assert.ok(match.reasons.includes("Discipline: Quantity Surveying"));
+  const miss = matchVacancy(
+    { targetDisciplines: "Civil Engineering", targetLevels: "", targetProvinces: "", targetLearnerTypes: "" },
+    { discipline: "Quantity Surveying", level: null, province: "Limpopo", learnerType: "CANDIDATE" },
+  );
+  assert.equal(miss.ok, false);
+});
+
+test("sign-off digest covers the verified entry and changes when hours change", () => {
+  const input = {
+    entryId: "e1",
+    learnerId: "l1",
+    date: new Date("2026-03-01T12:00:00.000Z"),
+    activity: "Measured brickwork",
+    outcomeCode: "Q1",
+    hours: 4,
+    notes: "",
+    evidenceHashes: ["b", "a"],
+    mentorId: "m1",
+    decision: "APPROVED",
+    comment: "Accepted",
+    signedAt: new Date("2026-03-02T08:00:00.000Z"),
+  };
+  const first = signOffDigest(input);
+  const second = signOffDigest({ ...input, evidenceHashes: ["a", "b"] });
+  assert.equal(first.digest, second.digest);
+  assert.match(first.verifyCode, /^SO-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/);
+  assert.notEqual(signOffDigest({ ...input, hours: 5 }).digest, first.digest);
+});
+
+test("audit hash chain detects a rewritten row", () => {
+  const createdAt = new Date("2026-04-01T00:00:00.000Z");
+  const first = { seq: 1, actorId: "a", action: "SIGN_IN", entityType: "User", entityId: "a", detail: "{}", createdAt, prevHash: GENESIS, hash: "" };
+  first.hash = auditHash(GENESIS, first);
+  const second = { seq: 2, actorId: "a", action: "ENTRY_SUBMITTED", entityType: "LogbookEntry", entityId: "e", detail: "{}", createdAt, prevHash: first.hash, hash: "" };
+  second.hash = auditHash(first.hash, second);
+  assert.equal(checkAuditChain([first, second]).ok, true);
+  const tampered = { ...second, detail: "{\"hours\":99}", hash: second.hash };
+  assert.equal(checkAuditChain([first, tampered]).ok, false);
+});
+
+test("logbook list scope ignores learner ids outside the allow-list", () => {
+  assert.deepEqual(learnerListScope(["a", "b"], "b"), { learnerId: "b" });
+  assert.equal(learnerListScope(["a", "b"], "c"), "none");
+  assert.deepEqual(learnerListScope(["a"], null), { learnerId: { in: ["a"] } });
+  assert.deepEqual(learnerListScope("ALL", "c"), { learnerId: "c" });
+  assert.equal(duplicateForCaller("a", "a"), "own");
+  assert.equal(duplicateForCaller("a", "b"), "foreign");
+});
+
+test("hours and one active training method", () => {
+  assert.equal(parseHours(0.4), null);
+  assert.equal(parseHours(0.5), 0.5);
+  assert.equal(parseHours(8.2), 8);
+  assert.equal(parseHours(168.1), null);
+  assert.equal(activeLearnerKey("learner-a", "ACTIVE"), "learner-a");
+  assert.equal(activeLearnerKey("learner-a", "COMPLETED"), null);
+});
+
+test("vacancy lists and mentor assignment stay inside role", () => {
+  assert.equal(vacancyListScope("MENTOR"), "none");
+  assert.equal(vacancyListScope("PARTNER"), "none");
+  assert.equal(vacancyListScope("ADMIN"), "all");
+  assert.equal(vacancyListScope("CONTRACTOR"), "own");
+  assert.equal(registrationMentorId({ assisted: false, actorRole: null, actorId: null, requestedMentorId: "m1", requestedIsMentor: true }), null);
+  assert.equal(registrationMentorId({ assisted: true, actorRole: "MENTOR", actorId: "m1", requestedMentorId: "other", requestedIsMentor: false }), "m1");
+  assert.equal(registrationMentorId({ assisted: true, actorRole: "CONTRACTOR", actorId: "c1", requestedMentorId: "learner", requestedIsMentor: false }), "invalid");
+  assert.equal(registrationMentorId({ assisted: true, actorRole: "ADMIN", actorId: "a1", requestedMentorId: "m1", requestedIsMentor: true }), "m1");
+});
+
+test("learner numbers retry only when that unique key collides", () => {
+  assert.equal(formatLearnerNumber(2026, 12), "LMS-2026-00012");
+  const conflict = new Prisma.PrismaClientKnownRequestError("Unique constraint", { code: "P2002", clientVersion: "test", meta: { target: ["learnerNumber"] } });
+  const email = new Prisma.PrismaClientKnownRequestError("Unique constraint", { code: "P2002", clientVersion: "test", meta: { target: ["email"] } });
+  assert.equal(isLearnerNumberConflict(conflict), true);
+  assert.equal(isLearnerNumberConflict(email), false);
+});
+
+test("BNL api key compare and production session secret", () => {
+  assert.equal(bnlKeyMatches("demo-bnl-key", "demo-bnl-key"), true);
+  assert.equal(bnlKeyMatches("nope", "demo-bnl-key"), false);
+  assert.equal(bnlKeyMatches(null, "demo-bnl-key"), false);
+  const demo = process.env.DEMO_MODE;
+  const secret = process.env.SESSION_SECRET;
+  process.env.DEMO_MODE = "false";
+  process.env.SESSION_SECRET = DEMO_SESSION_SECRET;
+  assert.throws(() => sessionSecret(), /SESSION_SECRET/);
+  process.env.SESSION_SECRET = "a-real-production-secret";
+  assert.equal(sessionSecret(), "a-real-production-secret");
+  if (demo === undefined) delete process.env.DEMO_MODE;
+  else process.env.DEMO_MODE = demo;
+  if (secret === undefined) delete process.env.SESSION_SECRET;
+  else process.env.SESSION_SECRET = secret;
+});

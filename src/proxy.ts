@@ -1,0 +1,36 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { readSessionToken, SESSION_COOKIE } from "@/lib/session-token";
+
+const PUBLIC_EXACT = new Set([
+  "/api/health",
+  "/api/openapi",
+  "/api/auth/otp",
+  "/api/auth/otp-login",
+  "/api/auth/register",
+  "/api/auth/demo-login",
+  "/api/auth/logout",
+]);
+
+function isPublicApi(pathname: string): boolean {
+  if (PUBLIC_EXACT.has(pathname)) return true;
+  if (pathname.startsWith("/api/verify/")) return true;
+  if (pathname.startsWith("/api/mock/bnl/")) return true;
+  return false;
+}
+
+/**
+ * Backstop for route handlers. Role checks stay in apiUser(); this only rejects
+ * anonymous calls to API routes that are not on the public list.
+ * Next.js 16 runs this file as proxy (the old middleware convention).
+ */
+export function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  if (isPublicApi(pathname)) return NextResponse.next();
+  const userId = readSessionToken(request.cookies.get(SESSION_COOKIE)?.value);
+  if (!userId) return NextResponse.json({ error: "Please sign in first." }, { status: 401 });
+  return NextResponse.next();
+}
+
+export const config = {
+  matcher: ["/api/:path*"],
+};

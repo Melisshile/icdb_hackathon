@@ -35,7 +35,8 @@ export function OfflineSync() {
       for (const e of q) {
         try {
           const res = await fetch("/api/logbook", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...e, capturedOffline: true }) });
-          if (res.ok || res.status === 409) ok++;
+          if (res.ok) ok++;
+          else if (res.status === 409) remaining.push({ ...e, clientRef: `${Date.now()}-${Math.random().toString(36).slice(2, 10)}` });
           else remaining.push(e);
         } catch {
           remaining.push(e);

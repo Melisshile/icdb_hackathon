@@ -5,6 +5,7 @@ import { DISCIPLINES, LEVELS, PROVINCES, LEARNER_TYPES } from "@/lib/constants";
 import { matchVacancy } from "@/lib/matching";
 import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
+import { vacancyListScope } from "@/lib/guards";
 
 /** JOB-3: learners get only vacancies that match their profile. Contractors get their own. */
 export const GET = handle(async () => {
@@ -14,7 +15,9 @@ export const GET = handle(async () => {
     const matched = all.map((v) => ({ v, m: matchVacancy(v, u) })).filter((x) => x.m.ok);
     return ok({ count: matched.length, hiddenNonMatching: all.length - matched.length, vacancies: matched.map((x) => ({ ...x.v, matchReasons: x.m.reasons })) });
   }
-  const where = u.role === "CONTRACTOR" ? { contractorId: u.contractorId ?? "-" } : {};
+  const scope = vacancyListScope(u.role);
+  if (scope === "none") throw new ApiError(403, "Your role is not allowed to do this.");
+  const where = scope === "own" ? { contractorId: u.contractorId ?? "-" } : {};
   const vacancies = await prisma.vacancy.findMany({ where, include: { interests: { include: { learner: { select: { id: true, name: true, learnerNumber: true, discipline: true, level: true, province: true } } } }, project: true }, orderBy: { createdAt: "desc" } });
   return ok({ count: vacancies.length, vacancies });
 });

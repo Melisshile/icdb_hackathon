@@ -168,6 +168,8 @@ model Placement {
   startDate            DateTime
   endDate              DateTime?
   status               String    @default("ACTIVE") // ACTIVE | COMPLETED | ENDED
+  // One active method per person (Standard 3.2.3). Null after the placement ends.
+  activeLearnerKey     String?   @unique
   createdAt            DateTime  @default(now())
 }
 
@@ -346,7 +348,8 @@ model Notification {
 model OtpChallenge {
   id        String   @id @default(cuid())
   contact   String
-  code      String
+  code      String // HMAC of the code, never the plaintext
+  attempts  Int      @default(0)
   expiresAt DateTime
   used      Boolean  @default(false)
   createdAt DateTime @default(now())
@@ -365,6 +368,12 @@ model AuditLog {
   prevHash   String
   hash       String
   createdAt  DateTime @default(now())
+}
+
+/// Single-row counter. Incrementing it inside the audit transaction stops two writes sharing a seq.
+model AuditCounter {
+  id      Int @id
+  nextSeq Int @default(0)
 }
 
 /// cidb Learner Site Logbook (Learner Logbook Building.docx): supervisor rates each focus area 1-4

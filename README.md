@@ -9,20 +9,20 @@ Everything runs **offline on one laptop**: Next.js + SQLite. There are no cloud 
 
 ---
 
-## 1. Run it on Windows (PowerShell)
+## 1. Run it on Windows (Command Prompt)
 
-You need **Node.js 20.9 or newer** (tested on Node 24 and 26) and npm.
+You need **Node.js 20.9 or newer** (tested on Node 24 and 26) and npm. These are `cmd.exe` commands. The same `npm` lines work in PowerShell.
 
-```powershell
+```bat
 cd C:\Users\HileKp\Downloads\dev\icdb_hackathon
-npm install                # also creates .env from .env.example and runs prisma generate
-npx prisma db push         # creates prisma\dev.db (SQLite)
-npm run seed               # loads South African sample data (safe to re-run any time)
-npm run dev                # http://localhost:3000
+npm install
+npm run setup
+npm run dev
 ```
 
+`npm install` creates `.env` from `.env.example` when that file is missing, and generates the Prisma client. `npm run setup` creates `prisma\dev.db`, applies the schema, and loads the sample data. The app is at http://localhost:3000.
+
 For a production-speed demo, use `npm run build` and then `npm start`.
-`npm run setup` runs the env, generate, db push and seed steps in one go.
 
 To reset the demo data, run `npm run seed` again. It wipes and re-creates every record.
 
@@ -114,10 +114,10 @@ Next.js 16 App Router (TypeScript, React 19, Tailwind CSS 4)
  └─ storage/uploads/     evidence files, served only through /api/evidence/[id] after an RBAC check
 ```
 
-* **Auth:** passwordless OTP (simulated SMS/email) and a demo role switcher. Sessions use an HMAC-signed httpOnly cookie (`cidb_lms_session`). Set `DEMO_MODE=false` to hide the demo sign-in and codes.
+* **Auth:** passwordless OTP (simulated SMS/email) and a demo role switcher. Sessions use an HMAC-signed httpOnly cookie (`cidb_lms_session`). OTP codes are stored as HMACs, with a limit of five issues and five guesses. Set `DEMO_MODE=false` before any shared deployment: that hides demo sign-in, refuses the example `SESSION_SECRET`, and marks the session cookie `Secure`. `COOKIE_SECURE` overrides the cookie flag.
 * **Integration:** `BNL_API_URL` empty means the built-in mock at `/api/mock/bnl/v1` is used. Point it at the cidb-supplied mock and the payload schema (`cidb-lms.bnl.learner.v1`) stays the same.
 * **Low-data:** no web fonts or external assets. Photos are compressed on the phone (max 1280 px), Lite mode stops thumbnail downloads, and entries made offline are queued in the browser and synced idempotently (`clientRef`).
-* **Security headers:** `X-Frame-Options: SAMEORIGIN`, `nosniff`, a strict referrer policy and `Permissions-Policy` (camera and geolocation for this site only).
+* **Security headers:** `Content-Security-Policy`, `X-Frame-Options: SAMEORIGIN`, `nosniff`, a strict referrer policy and `Permissions-Policy` (camera and geolocation for this site only). `/api/*` routes require a session except health, OpenAPI, auth, public verify, and the BNL mock (which checks `x-api-key`).
 
 **Deviation from the brief:** evidence is stored in `storage/uploads`, not `public/uploads`. Next.js does not serve files added to `public/` after the build. Also, POPIA requires evidence to be access-controlled, so it is only reachable through the authorised `/api/evidence/[id]` route.
 

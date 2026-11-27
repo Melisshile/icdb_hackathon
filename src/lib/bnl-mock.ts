@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { prisma } from "./db";
 
 /**
@@ -28,6 +28,13 @@ export function bnlApiKey() {
   return process.env.BNL_API_KEY || "demo-bnl-key";
 }
 
+/** Compare API keys without leaking the expected value through a short-circuit compare. */
+export function bnlKeyMatches(provided: string | null, expected = bnlApiKey()): boolean {
+  const a = createHash("sha256").update(provided ?? "").digest();
+  const b = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(a, b);
+}
+
 export function validatePayload(p: Partial<BnlLearnerPayload>): string[] {
   const errors: string[] = [];
   if (p.schema !== "cidb-lms.bnl.learner.v1") errors.push("schema must be cidb-lms.bnl.learner.v1");
@@ -38,7 +45,7 @@ export function validatePayload(p: Partial<BnlLearnerPayload>): string[] {
 }
 
 export async function bnlUpsert(payload: Partial<BnlLearnerPayload>, apiKey: string | null): Promise<BnlResult> {
-  if (apiKey !== bnlApiKey()) return { status: 401, body: { error: "invalid_api_key" } };
+  if (!bnlKeyMatches(apiKey)) return { status: 401, body: { error: "invalid_api_key" } };
   const errors = validatePayload(payload);
   if (errors.length) return { status: 422, body: { error: "validation_failed", details: errors } };
   const reference = "BNL-" + createHash("sha256").update(payload.learnerNumber!).digest("hex").slice(0, 10).toUpperCase();
@@ -52,7 +59,7 @@ export async function bnlUpsert(payload: Partial<BnlLearnerPayload>, apiKey: str
 }
 
 export async function bnlDelete(learnerNumber: string, apiKey: string | null): Promise<BnlResult> {
-  if (apiKey !== bnlApiKey()) return { status: 401, body: { error: "invalid_api_key" } };
+  if (!bnlKeyMatches(apiKey)) return { status: 401, body: { error: "invalid_api_key" } };
   const existing = await prisma.bnlMockRecord.findUnique({ where: { learnerNumber } });
   if (!existing) return { status: 404, body: { error: "not_found" } };
   await prisma.bnlMockRecord.delete({ where: { learnerNumber } });
@@ -60,7 +67,7 @@ export async function bnlDelete(learnerNumber: string, apiKey: string | null): P
 }
 
 export async function bnlGet(learnerNumber: string, apiKey: string | null): Promise<BnlResult> {
-  if (apiKey !== bnlApiKey()) return { status: 401, body: { error: "invalid_api_key" } };
+  if (!bnlKeyMatches(apiKey)) return { status: 401, body: { error: "invalid_api_key" } };
   const r = await prisma.bnlMockRecord.findUnique({ where: { learnerNumber } });
   if (!r) return { status: 404, body: { error: "not_found" } };
   return { status: 200, body: { reference: r.reference, receivedAt: r.receivedAt, updatedAt: r.updatedAt, record: JSON.parse(r.payload) } };

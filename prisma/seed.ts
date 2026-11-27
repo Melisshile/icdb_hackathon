@@ -12,6 +12,7 @@ import { signOffDigest } from "../src/lib/signoff";
 import { hashId, maskId } from "../src/lib/said";
 import { SITE_LOGBOOK_BUILDING, A3_SUPPORTING_DOCS } from "../src/lib/cidb-official";
 import { bnlUpsert, bnlApiKey } from "../src/lib/bnl-mock";
+import { activeLearnerKey } from "../src/lib/placement";
 
 const prisma = new PrismaClient();
 const NOW = new Date();
@@ -292,7 +293,7 @@ async function main() {
     for (const doc of A3_SUPPORTING_DOCS) docs[doc.key] = doc.key === "exitMedical" ? (status === "COMPLETED" ? "Yes" : "N/A") : doc.key === "summativeAssessment" ? (status === "COMPLETED" ? "Yes" : "No") : doc.key === "setaRegistered" && l.method >= 3 ? "N/A" : rnd() < 0.9 ? "Yes" : "No";
     const signedA4 = rnd() < 0.85 || l.id.startsWith("u-l-t") || l.id.startsWith("u-l-l");
     await prisma.placement.create({
-      data: { learnerId: id, projectId: l.project, method: l.method, category: l.category, trade: l.trade, employed: l.employed ?? false, months: l.months, startDate: start, endDate: end, status, supervisorId: supFor(l.mentorId), supportingDocs: JSON.stringify(docs), a4SupervisorSignedAt: signedA4 ? new Date(start.getTime() + 2 * DAY) : null, a4LearnerSignedAt: signedA4 ? new Date(start.getTime() + 2 * DAY) : null },
+      data: { learnerId: id, projectId: l.project, method: l.method, category: l.category, trade: l.trade, employed: l.employed ?? false, months: l.months, startDate: start, endDate: end, status, activeLearnerKey: activeLearnerKey(id, status), supervisorId: supFor(l.mentorId), supportingDocs: JSON.stringify(docs), a4SupervisorSignedAt: signedA4 ? new Date(start.getTime() + 2 * DAY) : null, a4LearnerSignedAt: signedA4 ? new Date(start.getTime() + 2 * DAY) : null },
     });
   }
 

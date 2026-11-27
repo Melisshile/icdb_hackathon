@@ -31,8 +31,28 @@ export default async function LearnerProfile({ params, searchParams }: { params:
   if (!l || l.role !== "LEARNER") notFound();
   if (u.role === "PARTNER" || u.role === "CONTRACTOR") await audit(prisma, { actorId: u.id, action: "LEARNER_RECORD_VIEWED", entityType: "User", entityId: l.id, detail: { by: u.role, partner: u.partnerId ?? u.contractorId } });
   const p = progressFrom(l);
-  const showContact = u.role === "ADMIN" || u.role === "MENTOR" || u.role === "CONTRACTOR";
+  const ownPlacements = u.role === "CONTRACTOR" ? l.placements.filter((pl) => pl.project.contractorId === u.contractorId) : l.placements;
+  const interestOnly = u.role === "CONTRACTOR" && ownPlacements.length === 0;
+  const ownProjectIds = new Set(ownPlacements.map((pl) => pl.projectId));
+  const visibleEntries = u.role === "CONTRACTOR" ? l.entries.filter((e) => e.projectId != null && ownProjectIds.has(e.projectId)) : l.entries;
+  const showContact = u.role === "ADMIN" || u.role === "MENTOR";
   const showSensitive = u.role === "ADMIN" || u.role === "MENTOR";
+  if (interestOnly) {
+    return (
+      <div className="space-y-4">
+        <PageHeader back="/contractor/learners" title={l.name} subtitle={`${l.learnerNumber} - ${l.discipline ?? ""} - ${l.level ?? ""}`} />
+        <Card title="Shared because this learner expressed interest">
+          <dl className="space-y-1.5 text-sm">
+            <div><dt className="inline text-slate-500">Learner number: </dt><dd className="inline">{l.learnerNumber}</dd></div>
+            <div><dt className="inline text-slate-500">Discipline: </dt><dd className="inline">{l.discipline ?? "-"}</dd></div>
+            <div><dt className="inline text-slate-500">Level: </dt><dd className="inline">{l.level ?? "-"}</dd></div>
+            <div><dt className="inline text-slate-500">Verified hours: </dt><dd className="inline">{hours(p.verified)}</dd></div>
+          </dl>
+          <p className="mt-3 text-xs text-slate-500">Contact details, logbook activities, evidence and other contractors&apos; sites stay hidden until the learner is placed on one of your contracts.</p>
+        </Card>
+      </div>
+    );
+  }
   const back = u.role === "MENTOR" ? "/mentor/learners" : u.role === "ADMIN" ? "/admin/learners" : u.role === "CONTRACTOR" ? "/contractor/learners" : ROLE_HOME[u.role as Role];
   return (
     <div className="space-y-4">
@@ -74,25 +94,25 @@ export default async function LearnerProfile({ params, searchParams }: { params:
         </Card>
       </div>
 
-      {l.placements.length > 0 && (
+      {ownPlacements.length > 0 && (
         <Card title="BUILD placements">
           <table className="tbl"><thead><tr><th>Project</th><th>Method / category</th><th>Trade</th><th>Supervisor</th><th>Form A4</th><th>Status</th></tr></thead>
-            <tbody>{l.placements.map((pl) => (
+            <tbody>{ownPlacements.map((pl) => (
               <tr key={pl.id}><td><Link className="font-semibold hover:underline" href={`/projects/${pl.projectId}`}>{pl.project.name}</Link><div className="text-xs text-slate-500">{pl.project.contractor.name}</div></td><td>{NOTIONAL_COST[pl.category]?.label}{pl.employed ? " (employed)" : ""}</td><td>{pl.trade}</td><td>{pl.supervisor?.name ?? "-"}</td><td>{pl.a4SupervisorSignedAt && pl.a4LearnerSignedAt ? <Badge tone="green">Signed</Badge> : <Badge tone="amber">Incomplete</Badge>}</td><td>{pl.status}</td></tr>
             ))}</tbody></table>
         </Card>
       )}
 
-      {l.evaluationsReceived.length > 0 && (
+      {u.role !== "CONTRACTOR" && l.evaluationsReceived.length > 0 && (
         <Card title="cidb Learner Site Logbook evaluations"><div className="space-y-2">{l.evaluationsReceived.map((ev) => <EvaluationView key={ev.id} ev={ev} />)}</div></Card>
       )}
 
-      <Card title={`Logbook (${l.entries.length})`} action={!canEvidence ? <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Lock size={12} /> Evidence files hidden for your role</span> : null}>
+      <Card title={`Logbook (${visibleEntries.length})`} action={!canEvidence ? <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Lock size={12} /> Evidence files hidden for your role</span> : null}>
         <table className="tbl"><thead><tr><th>Date</th><th>Activity</th><th>Outcome</th><th>Hours</th><th>Evidence</th><th>Status</th></tr></thead>
-          <tbody>{l.entries.slice(0, 40).map((e) => (
+          <tbody>{visibleEntries.slice(0, 40).map((e) => (
             <tr key={e.id}><td className="whitespace-nowrap">{fmtDate(e.date)}</td><td>{u.role === "MENTOR" ? <Link className="hover:underline" href={`/mentor/entries/${e.id}`}>{e.activity}</Link> : e.activity}</td><td>{e.outcomeCode}</td><td>{e.hours}</td><td>{e.evidence.length ? <span className="inline-flex items-center gap-1"><Camera size={12} />{e.evidence.length}</span> : "-"}</td><td><EntryStatusBadge status={e.status} /></td></tr>
           ))}</tbody></table>
-        {l.entries.length > 40 && <p className="mt-2 text-xs text-slate-500">Showing latest 40 of {l.entries.length}.</p>}
+        {visibleEntries.length > 40 && <p className="mt-2 text-xs text-slate-500">Showing latest 40 of {visibleEntries.length}.</p>}
       </Card>
 
       {showSensitive && (

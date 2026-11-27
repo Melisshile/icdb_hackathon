@@ -6,7 +6,8 @@ import { consumeOtp, normaliseContact } from "@/lib/otp";
 import { DISCIPLINES, LEARNER_TYPES, LEVELS, PROVINCES } from "@/lib/constants";
 import { audit } from "@/lib/audit";
 import { setConsent } from "@/lib/consent";
-import { nextLearnerNumber } from "@/lib/learner-number";
+import { withLearnerNumber } from "@/lib/learner-number";
+import { registrationMentorId } from "@/lib/guards";
 import { checkSaId, hashId, maskId } from "@/lib/said";
 import { notify } from "@/lib/notify";
 
@@ -66,7 +67,17 @@ export const POST = handle(async (req: Request) => {
 
   const institutionId = b.institutionId && (await prisma.partner.findUnique({ where: { id: b.institutionId } })) ? b.institutionId : null;
   const templateId = templateFor(learnerType, discipline);
-  const user = await prisma.user.create({
+  const requestedMentorId = b.mentorId || null;
+  const requestedMentor = requestedMentorId ? await prisma.user.findUnique({ where: { id: requestedMentorId }, select: { role: true } }) : null;
+  const mentorId = registrationMentorId({
+    assisted,
+    actorRole: actor?.role ?? null,
+    actorId: actor?.id ?? null,
+    requestedMentorId,
+    requestedIsMentor: requestedMentor?.role === "MENTOR",
+  });
+  if (mentorId === "invalid") throw new ApiError(422, "Choose a mentor account.");
+  const user = await withLearnerNumber((learnerNumber) => prisma.user.create({
     data: {
       role: "LEARNER",
       name: `${firstName} ${surname.charAt(0).toUpperCase()}.`,
@@ -76,7 +87,7 @@ export const POST = handle(async (req: Request) => {
       email: c.kind === "email" ? c.value : null,
       phone: c.kind === "phone" ? c.value : null,
       learnerType,
-      learnerNumber: await nextLearnerNumber(),
+      learnerNumber,
       discipline,
       level,
       province,
@@ -85,7 +96,7 @@ export const POST = handle(async (req: Request) => {
       ageBand: "DECLINED",
       institutionId,
       templateId,
-      mentorId: assisted && actor!.role === "MENTOR" ? actor!.id : b.mentorId || null,
+      mentorId,
       professionalBodyId: learnerType === "CANDIDATE" ? (discipline === "Quantity Surveying" ? "p-sacqsp" : discipline === "Construction Management" ? "p-sacpcmp" : "p-ecsa") : null,
       registeredVia: assisted ? "ASSISTED" : "SELF",
       eligibilityStatus: eligibility,
@@ -93,7 +104,7 @@ export const POST = handle(async (req: Request) => {
       idNumberMasked,
       registrationMs: b.startedAt ? Math.min(3_600_000, Math.max(0, Date.now() - Number(b.startedAt))) : null,
     },
-  });
+  }));
   await audit(prisma, { actorId: assisted ? actor!.id : user.id, action: "LEARNER_REGISTERED", entityType: "User", entityId: user.id, detail: { learnerNumber: user.learnerNumber, via: user.registeredVia, eligibility } });
 
   // REG-4: give or decline each named partner
