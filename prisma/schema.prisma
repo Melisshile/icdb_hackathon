@@ -1,0 +1,411 @@
+// cidb LMS prototype - Team MHILE
+// SQLite for the offline demo; PostgreSQL-ready (no SQLite-only types are used).
+// Enumerations are stored as strings and validated in src/lib/constants.ts so the
+// same schema runs on SQLite and PostgreSQL without migration changes.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// Organisations a learner can share data with (CBE BNL, professional bodies, UoTs, SETAs)
+model Partner {
+  id          String   @id
+  code        String   @unique
+  name        String
+  type        String // CBE | PROFESSIONAL_BODY | UNIVERSITY | TVET | SETA | CONTRACTORS
+  description String
+  sharedData  String // what is shared, in plain language
+  createdAt   DateTime @default(now())
+
+  users     User[]            @relation("PartnerStaff")
+  consents  Consent[]
+  templates LogbookTemplate[]
+  students  User[]            @relation("Institution")
+  members   User[]            @relation("ProfessionalBody")
+}
+
+model User {
+  id                     String   @id @default(cuid())
+  name                   String
+  email                  String?  @unique
+  phone                  String?  @unique
+  role                   String // LEARNER | MENTOR | CONTRACTOR | PARTNER | ADMIN
+  learnerType            String? // LEARNER | STUDENT | CANDIDATE
+  learnerNumber          String?  @unique
+  discipline             String?
+  level                  String?
+  qualification          String?
+  province               String?
+  municipality           String?
+  gender                 String? // anonymised demographic band, optional (POPIA: user may decline)
+  ageBand                String? // YOUTH (18-35) | ADULT | DECLINED
+  registeredVia          String   @default("SELF") // SELF | ASSISTED | SEED
+  eligibilityStatus      String   @default("PENDING") // PENDING | VERIFIED (sample check only)
+  title                  String? // PersonUpload "Title" (Mr, Ms, Dr...) or mentor post-nominal
+  firstName              String?
+  surname                String?
+  initials               String?
+  // POPIA: the SA ID number is never stored. We keep a salted SHA-256 (to enforce "an individual can
+  // only be counted once towards the CSDG", 3.2.3) and a masked copy for Form A3/A5 printing.
+  idNumberHash           String?  @unique
+  idNumberMasked         String?
+  alternateIdType        String?
+  equity                 String? // PersonUpload Equity list
+  disabilityStatus       String?
+  homeLanguage           String?
+  nationality            String?
+  citizenResidenceStatus String?
+  employmentStatus       String? // Employed | Unemployed
+  urbanRural             String? // Urban | Rural
+  institutionName        String? // TVET / UoT attended (Method 2 60% public TVET rule)
+  publicTvet             Boolean  @default(false)
+  yearsExperience        Int? // supervisors: PG1a requires >= 3 years
+  isArtisan              Boolean  @default(false)
+  registrationNumber     String? // mentor professional registration number (sample)
+  createdAt              DateTime @default(now())
+  registrationMs         Int? // time taken to self-register, shown on the profile (REG-2)
+
+  mentorId           String?
+  mentor             User?            @relation("Mentoring", fields: [mentorId], references: [id])
+  mentees            User[]           @relation("Mentoring")
+  templateId         String?
+  template           LogbookTemplate? @relation(fields: [templateId], references: [id])
+  institutionId      String?
+  institution        Partner?         @relation("Institution", fields: [institutionId], references: [id])
+  professionalBodyId String?
+  professionalBody   Partner?         @relation("ProfessionalBody", fields: [professionalBodyId], references: [id])
+  partnerId          String?
+  partner            Partner?         @relation("PartnerStaff", fields: [partnerId], references: [id])
+  contractorId       String?
+  contractor         Contractor?      @relation(fields: [contractorId], references: [id])
+
+  entries              LogbookEntry[]     @relation("LearnerEntries")
+  mentorEntries        LogbookEntry[]     @relation("MentorEntries")
+  signOffs             SignOff[]
+  placements           Placement[]
+  consents             Consent[]
+  interests            Interest[]
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+  integrationEvt       IntegrationEvent[]
+  poeExports           PoeExport[]
+  vacancies            Vacancy[]
+  evaluationsReceived  SiteEvaluation[]   @relation("EvalLearner")
+  evaluationsGiven     SiteEvaluation[]   @relation("EvalSupervisor")
+  supervisedPlacements Placement[]        @relation("PlacementSupervisor")
+  importBatches        ImportBatch[]
+  reports              ComplianceReport[]
+}
+
+model Contractor {
+  id                 String   @id
+  name               String
+  cidbGrade          String // e.g. 7CE
+  crsNumber          String // cidb Contractor Registration number (Form A2/A3 Section A)
+  orgSize            String // SMALL | MEDIUM | LARGE (Form A2)
+  contactName        String
+  contactDesignation String
+  contactEmail       String
+  province           String
+  createdAt          DateTime @default(now())
+
+  users     User[]
+  projects  Project[]
+  vacancies Vacancy[]
+}
+
+/// Infrastructure contract / project with BUILD Standard for Developing Skills obligations
+model Project {
+  id             String     @id
+  contractNumber String     @unique // Form A3 "Tender Number"
+  name           String
+  description    String     @default("")
+  sipNumber      String? // Form A3 "SIP Number (If Applicable)"
+  sipProjectCode String?
+  awardDate      DateTime
+  client         String
+  province       String
+  municipality   String
+  classOfWorks   String // CE | GB | EB | EP | ME | SW | PS (Form A2 designations, Table 2 of the Standard)
+  contractValue  Float // final summary sub-total (St) or professional fees (PSF), excl. VAT
+  durationMonths Int
+  startDate      DateTime
+  buildContract  Boolean    @default(true)
+  status         String     @default("ACTIVE") // ACTIVE | COMPLETED
+  contractorId   String
+  contractor     Contractor @relation(fields: [contractorId], references: [id])
+
+  placements Placement[]
+  entries    LogbookEntry[]
+  vacancies  Vacancy[]
+  reports    ComplianceReport[]
+}
+
+/// Links a learner to a contract under one BUILD training method (one method per person, 3.2.3)
+model Placement {
+  id                   String    @id @default(cuid())
+  learnerId            String
+  learner              User      @relation(fields: [learnerId], references: [id])
+  projectId            String
+  project              Project   @relation(fields: [projectId], references: [id])
+  method               Int // 1..4
+  category             String // key into Table 3 notional costs, e.g. M4_360
+  trade                String // Form A2/A3 "Area of Specialisation / Occupation / Trade"
+  employed             Boolean   @default(false)
+  supervisorId         String?
+  supervisor           User?     @relation("PlacementSupervisor", fields: [supervisorId], references: [id])
+  // Form A4 Supervisor / Learner agreement e-signatures
+  a4SupervisorSignedAt DateTime?
+  a4LearnerSignedAt    DateTime?
+  // Form A3/A5 "Supporting documents available on request" (JSON {key: "Yes"|"No"|"N/A"})
+  supportingDocs       String    @default("{}")
+  months               Int
+  startDate            DateTime
+  endDate              DateTime?
+  status               String    @default("ACTIVE") // ACTIVE | COMPLETED | ENDED
+  createdAt            DateTime  @default(now())
+}
+
+/// UoT WIL / professional-body / trade logbook template (LOG-2)
+model LogbookTemplate {
+  id            String  @id
+  code          String  @unique
+  name          String
+  kind          String // UOT_WIL | PROFESSIONAL_BODY | TRADE
+  issuerId      String
+  issuer        Partner @relation(fields: [issuerId], references: [id])
+  discipline    String
+  requiredHours Int
+  outcomes      String // JSON: [{ code, title, targetHours }]
+  guidance      String
+
+  users   User[]
+  entries LogbookEntry[]
+}
+
+model LogbookEntry {
+  id              String          @id @default(cuid())
+  learnerId       String
+  learner         User            @relation("LearnerEntries", fields: [learnerId], references: [id])
+  mentorId        String?
+  mentor          User?           @relation("MentorEntries", fields: [mentorId], references: [id])
+  templateId      String
+  template        LogbookTemplate @relation(fields: [templateId], references: [id])
+  projectId       String?
+  project         Project?        @relation(fields: [projectId], references: [id])
+  date            DateTime
+  activity        String
+  outcomeCode     String
+  hours           Float
+  notes           String          @default("")
+  status          String          @default("PENDING") // PENDING | APPROVED | REVISION | REJECTED
+  clientRef       String?         @unique // offline capture id, makes offline sync idempotent (LOG-7)
+  capturedOffline Boolean         @default(false)
+  submittedAt     DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  evidence Evidence[]
+  signOffs SignOff[]
+}
+
+model Evidence {
+  id         String       @id @default(cuid())
+  entryId    String
+  entry      LogbookEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  fileName   String
+  storedName String
+  mimeType   String
+  size       Int
+  sha256     String
+  uploadedAt DateTime     @default(now())
+}
+
+/// Mentor decision with audit fields and a verifiable digest (LOG-3, LOG-4)
+model SignOff {
+  id         String       @id @default(cuid())
+  entryId    String
+  entry      LogbookEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  mentorId   String
+  mentor     User         @relation(fields: [mentorId], references: [id])
+  decision   String // APPROVED | REVISION | REJECTED
+  comment    String
+  digest     String       @unique // SHA-256 over the entry + evidence hashes + decision
+  verifyCode String       @unique
+  createdAt  DateTime     @default(now())
+}
+
+model Vacancy {
+  id                 String     @id @default(cuid())
+  title              String
+  discipline         String
+  level              String
+  province           String
+  municipality       String
+  description        String
+  stipend            String?
+  closingDate        DateTime
+  status             String     @default("OPEN") // OPEN | CLOSED
+  // Targeting rules (JOB-2). Comma separated, empty = anyone.
+  targetDisciplines  String     @default("")
+  targetLevels       String     @default("")
+  targetProvinces    String     @default("")
+  targetLearnerTypes String     @default("")
+  projectId          String?
+  project            Project?   @relation(fields: [projectId], references: [id])
+  contractorId       String
+  contractor         Contractor @relation(fields: [contractorId], references: [id])
+  createdById        String
+  createdBy          User       @relation(fields: [createdById], references: [id])
+  createdAt          DateTime   @default(now())
+
+  interests Interest[]
+}
+
+model Interest {
+  id        String   @id @default(cuid())
+  vacancyId String
+  vacancy   Vacancy  @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+  learnerId String
+  learner   User     @relation(fields: [learnerId], references: [id])
+  message   String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([vacancyId, learnerId])
+}
+
+/// Consent receipt per learner and partner (REG-4, INT-2, SEC-3)
+model Consent {
+  id          String    @id @default(cuid())
+  receiptNo   String    @unique
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  partnerId   String
+  partner     Partner   @relation(fields: [partnerId], references: [id])
+  scope       String
+  status      String // GIVEN | DECLINED | WITHDRAWN
+  givenAt     DateTime?
+  withdrawnAt DateTime?
+  updatedAt   DateTime  @updatedAt
+  createdAt   DateTime  @default(now())
+
+  @@unique([userId, partnerId])
+}
+
+/// Outbound integration log (INT-1): every call to the CBE BNL mock API
+model IntegrationEvent {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id])
+  system     String // CBE_BNL
+  operation  String // UPSERT_LEARNER | WITHDRAW_LEARNER
+  status     String // ACCEPTED | FAILED | SKIPPED
+  reference  String?
+  httpStatus Int?
+  request    String
+  response   String
+  createdAt  DateTime @default(now())
+}
+
+/// The CBE BNL side of the mock: what the external system currently holds
+model BnlMockRecord {
+  reference     String   @id
+  learnerNumber String   @unique
+  payload       String
+  receivedAt    DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model PoeExport {
+  id         String   @id @default(cuid())
+  learnerId  String
+  learner    User     @relation(fields: [learnerId], references: [id])
+  verifyCode String   @unique
+  sha256     String
+  format     String
+  entryCount Int
+  hours      Float
+  createdAt  DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  message   String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+/// One-time codes for phone/email self-registration (demo: code shown on screen)
+model OtpChallenge {
+  id        String   @id @default(cuid())
+  contact   String
+  code      String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+/// Tamper-evident audit trail (SEC-2): each row hashes the previous row
+model AuditLog {
+  id         String   @id @default(cuid())
+  seq        Int      @unique
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  action     String
+  entityType String
+  entityId   String
+  detail     String
+  prevHash   String
+  hash       String
+  createdAt  DateTime @default(now())
+}
+
+/// cidb Learner Site Logbook (Learner Logbook Building.docx): supervisor rates each focus area 1-4
+model SiteEvaluation {
+  id                    String    @id @default(cuid())
+  learnerId             String
+  learner               User      @relation("EvalLearner", fields: [learnerId], references: [id])
+  supervisorId          String
+  supervisor            User      @relation("EvalSupervisor", fields: [supervisorId], references: [id])
+  sectionCode           String // SR | S1..S5
+  date                  DateTime
+  ratings               String // JSON [{ item, rating 1-4, frequency, comment }]
+  summary               String    @default("")
+  average               Float
+  digest                String    @unique
+  learnerAcknowledgedAt DateTime?
+  createdAt             DateTime  @default(now())
+}
+
+/// Bulk learner registration using the official cidb PersonUpload_TemplateV1.xlsx (REG-6)
+model ImportBatch {
+  id           String   @id @default(cuid())
+  fileName     String
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  rows         Int
+  created      Int
+  skipped      Int
+  errors       String // JSON [{ row, message }]
+  createdAt    DateTime @default(now())
+}
+
+/// Forms A2 / A3 / A5 generated and submitted to the Employer's Representative
+model ComplianceReport {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id])
+  form          String // A2 | A3 | A5
+  periodEnd     DateTime
+  sha256        String
+  submittedById String
+  submittedBy   User     @relation(fields: [submittedById], references: [id])
+  createdAt     DateTime @default(now())
+}

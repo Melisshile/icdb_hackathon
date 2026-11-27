@@ -1,0 +1,61 @@
+import Link from "next/link";
+import { requireUser } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { Card, PageHeader, Stat, Badge } from "@/components/ui";
+import { ActionButton } from "@/components/ActionButton";
+import { fmtDateTime } from "@/lib/format";
+import { BNL_PARTNER_ID } from "@/lib/constants";
+
+function pretty(s: string) {
+  try {
+    return JSON.stringify(JSON.parse(s), null, 2);
+  } catch {
+    return s;
+  }
+}
+
+export default async function Integration() {
+  await requireUser(["ADMIN"]);
+  const [events, records, consented, failed] = await Promise.all([
+    prisma.integrationEvent.findMany({ orderBy: { createdAt: "desc" }, take: 25, include: { user: { select: { id: true, name: true, learnerNumber: true } } } }),
+    prisma.bnlMockRecord.count(),
+    prisma.consent.findMany({ where: { partnerId: BNL_PARTNER_ID, status: "GIVEN" }, include: { user: { select: { id: true, name: true, learnerNumber: true } } }, take: 50 }),
+    prisma.integrationEvent.count({ where: { status: "FAILED" } }),
+  ]);
+  const external = !!process.env.BNL_API_URL;
+  return (
+    <div className="space-y-4">
+      <PageHeader title="CBE Built Environment National Logbook" subtitle="INT-1: verified learner summaries pushed to the CBE BNL with consent. Data-minimised payload, API-key protected." actions={<Link href="/docs/api" className="btn-outline">API docs</Link>} />
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        <Stat label="Endpoint" value={external ? "External" : "Built-in mock"} hint={external ? process.env.BNL_API_URL : "/api/mock/bnl/v1"} />
+        <Stat label="Learners consented" value={consented.length} tone="green" />
+        <Stat label="Records held by BNL" value={records} tone="gold" />
+        <Stat label="Failed calls" value={failed} tone={failed ? "red" : "green"} />
+      </div>
+      <Card title="Consented learners">
+        <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+          {consented.map((c) => <li key={c.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2"><Link className="truncate font-semibold hover:underline" href={`/learners/${c.userId}`}>{c.user.name}</Link><ActionButton url="/api/integration/bnl/sync" body={{ learnerId: c.userId }} className="btn-outline px-2 py-1 text-xs" done="Synced">Sync</ActionButton></li>)}
+        </ul>
+      </Card>
+      <Card title="Recent API calls">
+        <ul className="space-y-2">
+          {events.map((e) => (
+            <li key={e.id}>
+              <details className="rounded-xl border border-slate-200">
+                <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                  <span><Badge tone={e.status === "ACCEPTED" ? "green" : e.status === "FAILED" ? "red" : "slate"}>{e.status}</Badge> <b className="ml-1">{e.operation}</b> {e.user.name} <span className="font-mono text-xs text-slate-500">{e.user.learnerNumber}</span></span>
+                  <span className="text-xs text-slate-500">HTTP {e.httpStatus ?? "-"} - {fmtDateTime(e.createdAt)} {e.reference && <span className="font-mono">{e.reference}</span>}</span>
+                </summary>
+                <div className="grid gap-2 border-t border-slate-100 p-3 md:grid-cols-2">
+                  <div><div className="mb-1 text-xs font-bold text-slate-500 uppercase">Request (what left the LMS)</div><pre className="max-h-64 overflow-auto rounded-lg bg-navy-950 p-2 text-[11px] text-emerald-200">{pretty(e.request)}</pre></div>
+                  <div><div className="mb-1 text-xs font-bold text-slate-500 uppercase">Response</div><pre className="max-h-64 overflow-auto rounded-lg bg-navy-950 p-2 text-[11px] text-sky-200">{pretty(e.response)}</pre></div>
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-slate-500">Payload never contains name, ID number or contact details. Withdrawing consent sends a DELETE to the BNL.</p>
+      </Card>
+    </div>
+  );
+}
