@@ -11,7 +11,7 @@ export const GET = handle(async (_req: Request, ctx: Ctx) => {
   const { id } = await ctx.params;
   const ev = await prisma.evidence.findUnique({ where: { id }, include: { entry: true } });
   if (!ev || !(await canViewLearner(u, ev.entry.learnerId, "evidence"))) throw new ApiError(404, "File not found.");
-  const buf = await readUpload(ev.storedName);
+  const buf = ev.bytes ? Buffer.from(ev.bytes) : await readUpload(ev.storedName);
   return new Response(new Uint8Array(buf), {
     headers: {
       "content-type": ev.mimeType,

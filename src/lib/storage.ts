@@ -30,9 +30,12 @@ export async function saveUpload(file: File) {
   const buf = Buffer.from(await file.arrayBuffer());
   const sha256 = createHash("sha256").update(buf).digest("hex");
   const storedName = `${Date.now()}-${randomBytes(6).toString("hex")}${ext}`;
-  await mkdir(UPLOAD_DIR, { recursive: true });
-  await writeFile(join(UPLOAD_DIR, storedName), buf);
-  return { storedName, sha256, size: buf.length, mimeType: mime, fileName: file.name.slice(0, 120) };
+  // Vercel functions have no durable disk. The bytes column is what production reads.
+  if (process.env.VERCEL !== "1") {
+    await mkdir(UPLOAD_DIR, { recursive: true });
+    await writeFile(join(UPLOAD_DIR, storedName), buf);
+  }
+  return { storedName, sha256, size: buf.length, mimeType: mime, fileName: file.name.slice(0, 120), bytes: buf };
 }
 
 export async function readUpload(storedName: string) {

@@ -10,6 +10,22 @@ export function isDemoMode(): boolean {
   return (process.env.DEMO_MODE ?? "true").toLowerCase() !== "false";
 }
 
+/** /demo and one-click sample sign-in. Independent of DEMO_MODE so a hosted site can do both. */
+export function isDemoEnabled(): boolean {
+  return (process.env.DEMO_ENABLED ?? "true").toLowerCase() !== "false";
+}
+
+/**
+ * Return the OTP on screen until a real sender is configured.
+ * Set OTP_SHOW_CODE=false to force codes off the response.
+ * Set SMS_PROVIDER or EMAIL_PROVIDER once a sender is installed.
+ */
+export function revealOtpCode(): boolean {
+  if ((process.env.OTP_SHOW_CODE ?? "").toLowerCase() === "false") return false;
+  if (process.env.SMS_PROVIDER || process.env.EMAIL_PROVIDER) return false;
+  return true;
+}
+
 /** HMAC key for the session cookie and for hashed OTP codes. */
 export function sessionSecret(): string {
   const value = process.env.SESSION_SECRET ?? "";
@@ -22,10 +38,11 @@ export function sessionSecret(): string {
   return value || DEMO_SESSION_SECRET;
 }
 
-/** Secure cookies when the site is not the local demo. COOKIE_SECURE overrides this. */
+/** Secure cookies on Vercel and whenever this is not the local demo. COOKIE_SECURE overrides this. */
 export function sessionCookieSecure(): boolean {
   if (process.env.COOKIE_SECURE === "true") return true;
   if (process.env.COOKIE_SECURE === "false") return false;
+  if (process.env.VERCEL === "1") return true;
   return !isDemoMode();
 }
 

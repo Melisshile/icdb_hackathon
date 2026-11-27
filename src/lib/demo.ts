@@ -5,7 +5,7 @@ const FEATURED_LEARNERS = ["u-l-thando", "u-l-lerato", "u-l-sipho", "u-l-ayanda"
 
 export async function demoAccounts(): Promise<DemoAccount[]> {
   const users = await prisma.user.findMany({
-    where: { OR: [{ role: { not: "LEARNER" } }, { id: { in: FEATURED_LEARNERS } }, { registeredVia: { in: ["SELF", "ASSISTED"] }, createdAt: { gte: new Date(Date.now() - 2 * 86400000) } }] },
+    where: { demoPersona: true, OR: [{ role: { not: "LEARNER" } }, { id: { in: FEATURED_LEARNERS } }] },
     include: { partner: true, contractor: true, template: true },
     orderBy: [{ role: "asc" }, { name: "asc" }],
   });

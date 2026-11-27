@@ -10,7 +10,7 @@ import { parseHours } from "./hours-input";
 import { matchVacancy } from "./matching";
 import { activeLearnerKey } from "./placement";
 import { checkSaId } from "./said";
-import { DEMO_SESSION_SECRET, sessionSecret } from "./session-token";
+import { DEMO_SESSION_SECRET, isDemoEnabled, revealOtpCode, sessionCookieSecure, sessionSecret } from "./session-token";
 import { signOffDigest } from "./signoff";
 
 const now = new Date("2026-12-31T00:00:00.000Z");
@@ -151,6 +151,43 @@ test("learner numbers retry only when that unique key collides", () => {
   const email = new Prisma.PrismaClientKnownRequestError("Unique constraint", { code: "P2002", clientVersion: "test", meta: { target: ["email"] } });
   assert.equal(isLearnerNumberConflict(conflict), true);
   assert.equal(isLearnerNumberConflict(email), false);
+});
+
+test("demo door, OTP preview, and hosted cookies stay separate", () => {
+  const saved = {
+    DEMO_ENABLED: process.env.DEMO_ENABLED,
+    DEMO_MODE: process.env.DEMO_MODE,
+    OTP_SHOW_CODE: process.env.OTP_SHOW_CODE,
+    SMS_PROVIDER: process.env.SMS_PROVIDER,
+    EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
+    COOKIE_SECURE: process.env.COOKIE_SECURE,
+    VERCEL: process.env.VERCEL,
+  };
+  const restore = () => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
+  process.env.DEMO_MODE = "false";
+  process.env.DEMO_ENABLED = "true";
+  delete process.env.SMS_PROVIDER;
+  delete process.env.EMAIL_PROVIDER;
+  delete process.env.OTP_SHOW_CODE;
+  assert.equal(isDemoEnabled(), true);
+  assert.equal(revealOtpCode(), true);
+  process.env.SMS_PROVIDER = "twilio";
+  assert.equal(revealOtpCode(), false);
+  delete process.env.SMS_PROVIDER;
+  process.env.OTP_SHOW_CODE = "false";
+  assert.equal(revealOtpCode(), false);
+  process.env.DEMO_ENABLED = "false";
+  assert.equal(isDemoEnabled(), false);
+  delete process.env.COOKIE_SECURE;
+  process.env.VERCEL = "1";
+  process.env.DEMO_MODE = "true";
+  assert.equal(sessionCookieSecure(), true);
+  restore();
 });
 
 test("BNL api key compare and production session secret", () => {

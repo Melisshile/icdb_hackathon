@@ -24,6 +24,35 @@ npm run dev
 
 For a production-speed demo, use `npm run build` and then `npm start`.
 
+The home page is the real product: register, then sign in with a phone or email code. The sample walkthrough is a separate page at http://localhost:3000/demo. Sample people are marked in the database. A person who registers is not one of them, and the role switcher only appears for sample personas. Codes stay on screen until `SMS_PROVIDER` or `EMAIL_PROVIDER` is set, because no SMS gateway is connected yet. The check, the account, and the logbook are the same path a real user will use.
+
+## Host on Vercel and Prisma Postgres
+
+Stay on the Prisma version already in this project. In the Vercel dashboard, open Storage, choose Prisma Postgres, create a database, and connect it to this project. That sets `DATABASE_URL` (direct) and `DATABASE_URL_POOLED` (use this for the app). Also set:
+
+```bat
+DEMO_MODE=false
+DEMO_ENABLED=true
+SESSION_SECRET=a-long-random-string-you-keep-secret
+```
+
+Leave `DEMO_ENABLED=true` for the summit so judges can open `/demo`. Set it to `false` when the sample door should close. Real registration on `/` keeps working either way.
+
+The Vercel build runs `prisma migrate deploy` when `DATABASE_URL` starts with `postgres`. It does not seed. After the first successful deploy, load the sample personas once from this laptop (this wipes that database):
+
+```bat
+cd /d C:\Users\HileKp\Downloads\dev\icdb_hackathon
+set DATABASE_URL=postgres://USER:PASSWORD@db.prisma.io:5432/postgres?sslmode=require
+set DIRECT_URL=%DATABASE_URL%
+set SEED_RESET=yes
+npx prisma migrate deploy
+npm run seed
+```
+
+Use the direct host (`db.prisma.io`) for that seed, not the pooled host. Do not run `npm run seed` again after real people have registered. New registrations stay in the database and are not sample personas.
+
+Evidence files are stored in the database, so uploads survive on Vercel. The laptop still keeps a copy under `storage\uploads`.
+
 To reset the demo data, run `npm run seed` again. It wipes and re-creates every record.
 
 > npm 11+/12 blocks dependency install scripts by default. `package.json` already approves the
@@ -114,7 +143,7 @@ Next.js 16 App Router (TypeScript, React 19, Tailwind CSS 4)
  └─ storage/uploads/     evidence files, served only through /api/evidence/[id] after an RBAC check
 ```
 
-* **Auth:** passwordless OTP (simulated SMS/email) and a demo role switcher. Sessions use an HMAC-signed httpOnly cookie (`cidb_lms_session`). OTP codes are stored as HMACs, with a limit of five issues and five guesses. Set `DEMO_MODE=false` before any shared deployment: that hides demo sign-in, refuses the example `SESSION_SECRET`, and marks the session cookie `Secure`. `COOKIE_SECURE` overrides the cookie flag.
+* **Auth:** passwordless OTP. Sessions use an HMAC-signed httpOnly cookie (`cidb_lms_session`). OTP codes are stored as HMACs, with a limit of five issues and five guesses. `/` is registration and sign-in. `/demo` is the sample walkthrough and can be closed with `DEMO_ENABLED=false`. Set `DEMO_MODE=false` on Vercel: that refuses the example `SESSION_SECRET` and marks the session cookie `Secure`. `COOKIE_SECURE` overrides the cookie flag.
 * **Integration:** `BNL_API_URL` empty means the built-in mock at `/api/mock/bnl/v1` is used. Point it at the cidb-supplied mock and the payload schema (`cidb-lms.bnl.learner.v1`) stays the same.
 * **Low-data:** no web fonts or external assets. Photos are compressed on the phone (max 1280 px), Lite mode stops thumbnail downloads, and entries made offline are queued in the browser and synced idempotently (`clientRef`).
 * **Security headers:** `Content-Security-Policy`, `X-Frame-Options: SAMEORIGIN`, `nosniff`, a strict referrer policy and `Permissions-Policy` (camera and geolocation for this site only). `/api/*` routes require a session except health, OpenAPI, auth, public verify, and the BNL mock (which checks `x-api-key`).

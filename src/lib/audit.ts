@@ -34,10 +34,19 @@ async function writeAudit(
   tx: Tx,
   entry: { actorId: string | null; action: string; entityType: string; entityId: string; detail: Record<string, unknown> | string; at?: Date },
 ) {
-  await tx.$executeRaw`
-    INSERT OR IGNORE INTO "AuditCounter" ("id", "nextSeq")
-    SELECT 1, COALESCE(MAX("seq"), 0) FROM "AuditLog"
-  `;
+  const postgres = (process.env.DATABASE_URL_POOLED || process.env.DATABASE_URL || "").startsWith("postgres");
+  if (postgres) {
+    await tx.$executeRaw`
+      INSERT INTO "AuditCounter" ("id", "nextSeq")
+      SELECT 1, COALESCE(MAX("seq"), 0) FROM "AuditLog"
+      ON CONFLICT ("id") DO NOTHING
+    `;
+  } else {
+    await tx.$executeRaw`
+      INSERT OR IGNORE INTO "AuditCounter" ("id", "nextSeq")
+      SELECT 1, COALESCE(MAX("seq"), 0) FROM "AuditLog"
+    `;
+  }
   const rows = await tx.$queryRaw<Array<{ nextSeq: number | bigint }>>`
     UPDATE "AuditCounter" SET "nextSeq" = "nextSeq" + 1 WHERE "id" = 1 RETURNING "nextSeq"
   `;

@@ -12,6 +12,8 @@ export {
   readSessionToken,
   sessionCookieOptions,
   isDemoMode,
+  isDemoEnabled,
+  revealOtpCode,
   sessionSecret,
   sessionCookieSecure,
 } from "./session-token";

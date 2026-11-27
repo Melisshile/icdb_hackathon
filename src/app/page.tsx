@@ -1,10 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSessionUser, isDemoMode } from "@/lib/auth";
+import { getSessionUser, isDemoEnabled } from "@/lib/auth";
 import { ROLE_HOME, type Role } from "@/lib/constants";
-import { demoAccounts } from "@/lib/demo";
 import { Logo } from "@/components/Logo";
-import { DemoLogin } from "@/components/DemoLogin";
 import { OtpLogin } from "@/components/OtpLogin";
 import { prisma } from "@/lib/db";
 
@@ -13,8 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function Landing() {
   const user = await getSessionUser();
   if (user) redirect(ROLE_HOME[user.role as Role]);
-  const [accounts, learners, verifiedHours, projects] = await Promise.all([
-    isDemoMode() ? demoAccounts() : Promise.resolve([]),
+  const [learners, verifiedHours, projects] = await Promise.all([
     prisma.user.count({ where: { role: "LEARNER" } }),
     prisma.logbookEntry.aggregate({ _sum: { hours: true }, where: { status: "APPROVED" } }),
     prisma.project.count(),
@@ -40,6 +37,7 @@ export default async function Landing() {
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link href="/register" className="btn-gold text-base">Register now - takes ~2 minutes</Link>
                 <a href="#signin" className="btn border-2 border-slate-500 text-white hover:border-white">I already have an account</a>
+                {isDemoEnabled() && <Link href="/demo" className="btn border-2 border-gold-500/70 text-gold-400 hover:border-gold-400">Open the live demo</Link>}
               </div>
               <dl className="mt-8 grid max-w-lg grid-cols-3 gap-3">
                 {[
@@ -61,13 +59,6 @@ export default async function Landing() {
             </div>
 
             <div id="signin" className="space-y-4">
-              {isDemoMode() && (
-                <div className="card p-5">
-                  <h2 className="text-lg font-bold text-navy-900">Demo: sign in as any role</h2>
-                  <p className="mb-3 text-sm text-slate-600">One tap per role. All people and companies are fictional, anonymised sample data.</p>
-                  <DemoLogin accounts={accounts} />
-                </div>
-              )}
               <div className="card p-5">
                 <h2 className="text-lg font-bold text-navy-900">Sign in with your phone or email</h2>
                 <p className="mb-3 text-sm text-slate-600">No password to remember. We send a 6-digit code.</p>

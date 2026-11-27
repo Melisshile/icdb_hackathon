@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Bell } from "lucide-react";
 import type { SessionUser } from "@/lib/auth";
-import { isDemoMode } from "@/lib/auth";
+import { isDemoEnabled } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { NAV } from "@/lib/nav";
 import { ROLE_HOME, ROLE_LABEL, type Role } from "@/lib/constants";
@@ -17,7 +17,8 @@ import { OfflineSync } from "./OfflineSync";
 export async function AppShell({ user, children }: { user: SessionUser; children: React.ReactNode }) {
   const role = user.role as Role;
   const nav = NAV[role];
-  const [unread, accounts] = await Promise.all([prisma.notification.count({ where: { userId: user.id, read: false } }), isDemoMode() ? demoAccounts() : Promise.resolve([])]);
+  const showSwitcher = isDemoEnabled() && user.demoPersona;
+  const [unread, accounts] = await Promise.all([prisma.notification.count({ where: { userId: user.id, read: false } }), showSwitcher ? demoAccounts() : Promise.resolve([])]);
   const org = user.contractor?.name ?? user.partner?.name ?? (role === "ADMIN" ? "cidb" : role === "LEARNER" ? user.learnerNumber : user.title);
 
   return (
@@ -38,7 +39,11 @@ export async function AppShell({ user, children }: { user: SessionUser; children
           {org && <div className="truncate text-slate-400">{org}</div>}
           <LogoutButton className="mt-2 inline-flex items-center gap-1 font-semibold text-gold-400 hover:underline" />
         </div>
-        <p className="mt-3 text-[10px] leading-snug text-slate-500">Prototype by Team MHILE (TUT) for the cidb LMS Innovation Hackathon 2026. Anonymised sample data only.</p>
+        <p className="mt-3 text-[10px] leading-snug text-slate-500">
+          {user.demoPersona
+            ? "Sample persona for the hackathon demo. Real people register from the home page."
+            : "cidb Learner Management System. Team MHILE, Tshwane University of Technology."}
+        </p>
       </aside>
 
       {/* Top bar */}
@@ -55,7 +60,7 @@ export async function AppShell({ user, children }: { user: SessionUser; children
             <div className="truncate text-sm font-semibold">{user.name}</div>
             <div className="truncate text-[11px] text-slate-300">{ROLE_LABEL[role]}</div>
           </div>
-          {isDemoMode() && (
+          {showSwitcher && (
             <div className="hidden sm:block">
               <RoleSwitcher accounts={accounts} currentId={user.id} compact />
             </div>
@@ -69,7 +74,7 @@ export async function AppShell({ user, children }: { user: SessionUser; children
             {initials(user.name)}
           </span>
         </div>
-        {isDemoMode() && (
+        {showSwitcher && (
           <div className="border-t border-navy-800 px-3 py-1.5 sm:hidden">
             <RoleSwitcher accounts={accounts} currentId={user.id} />
           </div>

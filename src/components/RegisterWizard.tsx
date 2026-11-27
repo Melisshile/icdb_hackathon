@@ -115,7 +115,7 @@ export function RegisterWizard(p: Props) {
             {!p.assisted && otp && (
               <>
                 <p className="text-sm text-slate-600">{otp.message}. Enter the 6-digit code.</p>
-                {otp.demoCode && <p className="rounded-lg bg-gold-300/40 px-3 py-2 text-sm">Demo code: <b className="tracking-widest">{otp.demoCode}</b></p>}
+                {otp.demoCode && <p className="rounded-lg bg-gold-300/40 px-3 py-2 text-sm">Your code: <b className="tracking-widest">{otp.demoCode}</b></p>}
                 <input className="input text-center text-2xl tracking-[0.5em]" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} aria-label="6-digit code" />
               </>
             )}

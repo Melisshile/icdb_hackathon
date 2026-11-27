@@ -27,7 +27,7 @@ export const POST = handle(async (req: Request, ctx: Ctx) => {
     }
     const ev = await prisma.evidence.create({ data: { entryId: id, ...s } });
     await audit(prisma, { actorId: u.id, action: "EVIDENCE_UPLOADED", entityType: "Evidence", entityId: ev.id, detail: { entryId: id, sha256: s.sha256, size: s.size } });
-    saved.push(ev);
+    saved.push({ id: ev.id, fileName: ev.fileName, mimeType: ev.mimeType, size: ev.size, sha256: ev.sha256 });
   }
   return ok({ evidence: saved }, 201);
 });

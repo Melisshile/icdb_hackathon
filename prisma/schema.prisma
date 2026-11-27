@@ -1,7 +1,8 @@
-// cidb LMS prototype - Team MHILE
-// SQLite for the offline demo; PostgreSQL-ready (no SQLite-only types are used).
-// Enumerations are stored as strings and validated in src/lib/constants.ts so the
-// same schema runs on SQLite and PostgreSQL without migration changes.
+// cidb LMS - Team MHILE
+// scripts/prepare-prisma.mjs rewrites the generator and datasource from DATABASE_URL
+// before generate: file: stays SQLite for the laptop, postgres uses PostgreSQL
+// (Prisma Postgres on Vercel). Do not hand-edit those two blocks.
+// Enumerations are stored as strings and validated in src/lib/constants.ts.
 
 generator client {
   provider = "prisma-client-js"
@@ -45,6 +46,7 @@ model User {
   gender                 String? // anonymised demographic band, optional (POPIA: user may decline)
   ageBand                String? // YOUTH (18-35) | ADULT | DECLINED
   registeredVia          String   @default("SELF") // SELF | ASSISTED | SEED
+  demoPersona            Boolean  @default(false) // sample account used by /demo; real registrations stay false
   eligibilityStatus      String   @default("PENDING") // PENDING | VERIFIED (sample check only)
   title                  String? // PersonUpload "Title" (Mr, Ms, Dr...) or mentor post-nominal
   firstName              String?
@@ -224,6 +226,7 @@ model Evidence {
   mimeType   String
   size       Int
   sha256     String
+  bytes      Bytes? // copy kept in the database so Vercel can serve evidence without local disk
   uploadedAt DateTime     @default(now())
 }
 

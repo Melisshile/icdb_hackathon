@@ -74,7 +74,7 @@ async function pdfDoc(title: string, lines: string[]) {
 
 function writeUpload(name: string, buf: Buffer) {
   writeFileSync(join(UPLOADS, name), buf);
-  return { storedName: name, sha256: createHash("sha256").update(buf).digest("hex"), size: buf.length };
+  return { storedName: name, sha256: createHash("sha256").update(buf).digest("hex"), size: buf.length, bytes: buf };
 }
 
 async function wipe() {
@@ -105,7 +105,15 @@ async function wipe() {
   for (const f of readdirSync(UPLOADS)) if (f !== ".gitkeep") unlinkSync(join(UPLOADS, f));
 }
 
+function assertSeedAllowed() {
+  const url = process.env.DATABASE_URL ?? "";
+  if (url.startsWith("postgres") && process.env.SEED_RESET !== "yes") {
+    throw new Error("Refusing to wipe a Postgres database. Set SEED_RESET=yes to load demo personas. That deletes every row, including real registrations.");
+  }
+}
+
 async function main() {
+  assertSeedAllowed();
   console.log("Seeding cidb LMS sample data...");
   await wipe();
 
@@ -484,6 +492,7 @@ async function main() {
   await prisma.notification.create({ data: { userId: "u-l-thando", message: "Your entry needs changes: Pieter van Wyk asked for more detail.", link: "/logbook", createdAt: daysAgo(3) } });
   await prisma.notification.create({ data: { userId: contractorUser.id, message: "Form A3 for Tshwane Bulk Water Pipeline is overdue (PG 1a: max 3 months).", link: "/contractor/projects/pr-tshwane", createdAt: daysAgo(1) } });
 
+  await prisma.user.updateMany({ data: { demoPersona: true } });
   await audit(prisma, { actorId: admin.id, action: "SEED_COMPLETED", entityType: "System", entityId: "seed", detail: { learners: learners.length + 1, note: "Anonymised sample data only" } });
 
   const [users, entries, signOffs, evidence, consents, events, audits, vacancies, placements, evals] = await Promise.all([
