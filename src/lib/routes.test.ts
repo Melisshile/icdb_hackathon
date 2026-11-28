@@ -79,13 +79,28 @@ test("public views drop other people's contact details", () => {
 });
 
 test("auth, profile, vacancy and sign-out routes", async () => {
-  const saved = { VERCEL: process.env.VERCEL, DEMO_GATE: process.env.DEMO_GATE, DEMO_ENABLED: process.env.DEMO_ENABLED, DEMO_MODE: process.env.DEMO_MODE };
+  const providerKeys = ["OTP_WEBHOOK_URL", "OTP_WEBHOOK_SECRET", "SMS_PROVIDER", "EMAIL_PROVIDER", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_PHONE_NUMBER", "SMTP_HOST", "SMTP_USER", "SMTP_PASS", "EMAIL_FROM", "OTP_DEMO_ALLOWLIST"] as const;
+  const saved: Record<string, string | undefined> = {
+    VERCEL: process.env.VERCEL,
+    DEMO_GATE: process.env.DEMO_GATE,
+    DEMO_ENABLED: process.env.DEMO_ENABLED,
+    DEMO_MODE: process.env.DEMO_MODE,
+  };
+  for (const key of providerKeys) saved[key] = process.env[key];
   const restore = () => {
     for (const [key, value] of Object.entries(saved)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
+    globalThis.fetch = originalFetch;
   };
+  const originalFetch = globalThis.fetch;
+  const calls: string[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    calls.push(String(input));
+    return new Response("no", { status: 502 });
+  }) as typeof fetch;
+  for (const key of providerKeys) delete process.env[key];
   const { GET: health } = await import("../app/api/health/route");
   const { GET: me } = await import("../app/api/me/route");
   const { GET: vacancies } = await import("../app/api/vacancies/route");
@@ -104,6 +119,9 @@ test("auth, profile, vacancy and sign-out routes", async () => {
   assert.equal(anon.status, 401);
   const anonJobs = await vacancies(new Request("http://localhost/api/vacancies"));
   assert.equal(anonJobs.status, 401);
+  // Prisma loads .env on the first query and fills keys we cleared. Clear them again and drop codes from earlier runs.
+  for (const key of providerKeys) delete process.env[key];
+  await prisma.otpChallenge.deleteMany({ where: { contact: { in: ["thando@learner.demo", "+27830000099"] } } });
 
   delete process.env.VERCEL;
   process.env.DEMO_MODE = "true";
@@ -111,6 +129,7 @@ test("auth, profile, vacancy and sign-out routes", async () => {
   const localBody = (await localOtp.json()) as { demoCode?: string };
   assert.equal(localOtp.status, 200);
   assert.match(localBody.demoCode ?? "", /^\d{6}$/);
+  assert.equal(calls.length, 0);
 
   process.env.VERCEL = "1";
   delete process.env.DEMO_GATE;
@@ -118,6 +137,24 @@ test("auth, profile, vacancy and sign-out routes", async () => {
   const hostedBody = (await hostedOtp.json()) as { demoCode?: string; error?: string };
   assert.equal(hostedOtp.status, 503);
   assert.equal(hostedBody.demoCode, undefined);
+
+  const phone = "+27830000099";
+  const { prisma: db } = await import("./db");
+  const before = await db.otpChallenge.count({ where: { contact: phone } });
+  process.env.OTP_WEBHOOK_URL = "http://127.0.0.1:9/otp";
+  const failed = await otp(new Request("http://localhost/api/auth/otp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contact: phone }) }));
+  assert.equal(failed.status, 503);
+  assert.equal(await db.otpChallenge.count({ where: { contact: phone } }), before);
+  delete process.env.OTP_WEBHOOK_URL;
+  calls.length = 0;
+
+  process.env.OTP_DEMO_ALLOWLIST = "*.demo";
+  const allowed = await otp(new Request("http://localhost/api/auth/otp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contact: "thando@learner.demo" }) }));
+  const allowedBody = (await allowed.json()) as { demoCode?: string };
+  assert.equal(allowed.status, 200);
+  assert.match(allowedBody.demoCode ?? "", /^\d{6}$/);
+  assert.equal(calls.length, 0);
+  delete process.env.OTP_DEMO_ALLOWLIST;
 
   const hostedDemo = await demoLogin(new Request("http://localhost/api/auth/demo-login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: "u-admin" }) }));
   assert.equal(hostedDemo.status, 403);

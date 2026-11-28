@@ -1,0 +1,15 @@
+---
+description: Production-readiness plan for BUILD Passport (cidb LMS). Read before any change aimed at hardening, deploying, integrating or scaling the app.
+globs:
+alwaysApply: true
+---
+
+# Production readiness
+
+- The plan, priorities and acceptance criteria live in `docs/PRODUCTION_READINESS.md`. Read it first and work the task list in section 14 in order.
+- This is Next.js 16: check `node_modules/next/dist/docs/` before using a Next.js API (see `AGENTS.md`).
+- Never print, log or commit secret values; refer to env vars by name only.
+- Never run `npm run seed`, `npm run db:reset` or `prisma db push --force-reset` against a Postgres `DATABASE_URL`.
+- Do not commit, push or deploy unless the user asks. The user pushes manually.
+- After every step run `npm run typecheck && npm test && npm run build` and keep tests hermetic (no real webhooks or providers).
+- Documents name the team leader as Hilaire Ntibashima (Team MHILE, Tshwane University of Technology).

@@ -31,15 +31,21 @@ function sameHash(stored: string, computed: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-export async function issueOtp(contact: string) {
+/** Counts stored codes only. A failed send must not call storeOtp, so it does not use up the quota. */
+export async function assertOtpQuota(contact: string) {
   const since = new Date(Date.now() - OTP_WINDOW_MS);
   const recent = await prisma.otpChallenge.count({ where: { contact, createdAt: { gt: since } } });
   if (recent >= MAX_ISSUES) throw new ApiError(429, "Too many codes. Wait a few minutes and try again.");
-  const code = String(randomInt(100000, 999999));
+}
+
+export function createOtpCode(): string {
+  return String(randomInt(100000, 999999));
+}
+
+export async function storeOtp(contact: string, code: string) {
   await prisma.otpChallenge.create({
     data: { contact, code: hashOtp(contact, code), attempts: 0, expiresAt: new Date(Date.now() + OTP_WINDOW_MS) },
   });
-  return code;
 }
 
 export async function consumeOtp(contact: string, code: string) {

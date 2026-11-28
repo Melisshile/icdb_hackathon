@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { auditHash, checkAuditChain, GENESIS } from "./audit";
-import { bnlKeyMatches } from "./bnl-mock";
+import { bnlApiKey, bnlKeyMatches, PUBLIC_BNL_KEY } from "./bnl-mock";
 import { computeCsdg } from "./csdg";
 import { duplicateForCaller, learnerListScope, registrationMentorId, vacancyListScope } from "./guards";
 import { formatLearnerNumber, isLearnerNumberConflict } from "./learner-number";
@@ -10,6 +10,11 @@ import { parseHours } from "./hours-input";
 import { matchVacancy } from "./matching";
 import { activeLearnerKey } from "./placement";
 import { checkSaId } from "./said";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { assertNoDuplicateEnvKeys } from "./env-file.mjs";
+import { refuseDemoWipe } from "../../prisma/seed/guard";
 import { DEMO_SESSION_SECRET, isDemoEnabled, revealOtpCode, sessionCookieSecure, sessionSecret } from "./session-token";
 import { signOffDigest } from "./signoff";
 
@@ -166,6 +171,7 @@ test("demo door, OTP preview, and hosted cookies stay separate", () => {
     VERCEL: process.env.VERCEL,
     DEMO_GATE: process.env.DEMO_GATE,
     OTP_WEBHOOK_URL: process.env.OTP_WEBHOOK_URL,
+    OTP_DEMO_ALLOWLIST: process.env.OTP_DEMO_ALLOWLIST,
   };
   const restore = () => {
     for (const [key, value] of Object.entries(saved)) {
@@ -198,13 +204,41 @@ test("demo door, OTP preview, and hosted cookies stay separate", () => {
   assert.equal(isDemoEnabled(), false);
   assert.equal(revealOtpCode(), false);
   assert.equal(sessionCookieSecure(), true);
+  process.env.OTP_DEMO_ALLOWLIST = "*.demo";
+  assert.equal(revealOtpCode("thando@learner.demo"), true);
+  assert.equal(revealOtpCode("+27821234567"), false);
   restore();
+});
+
+test("duplicate env keys and demo wipe guard", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cidb-env-"));
+  const path = join(dir, ".env");
+  writeFileSync(path, "DATABASE_URL=\"file:./dev.db\"\nDATABASE_URL=\"postgres://example\"\n");
+  assert.throws(() => assertNoDuplicateEnvKeys(path), /DATABASE_URL/);
+  assert.match(refuseDemoWipe({ databaseUrl: "postgres://db", realUsers: 0, reset: undefined, force: undefined }) ?? "", /SEED_RESET/);
+  assert.match(refuseDemoWipe({ databaseUrl: "file:./dev.db", realUsers: 2, reset: undefined, force: undefined }) ?? "", /real registration/);
+  assert.equal(refuseDemoWipe({ databaseUrl: "file:./dev.db", realUsers: 2, reset: undefined, force: "yes" }), null);
+  assert.equal(refuseDemoWipe({ databaseUrl: "postgres://db", realUsers: 0, reset: "yes", force: undefined }), null);
 });
 
 test("BNL api key compare and production session secret", () => {
   assert.equal(bnlKeyMatches("demo-bnl-key", "demo-bnl-key"), true);
   assert.equal(bnlKeyMatches("nope", "demo-bnl-key"), false);
   assert.equal(bnlKeyMatches(null, "demo-bnl-key"), false);
+  assert.equal(PUBLIC_BNL_KEY, "demo-bnl-key");
+  const vercel = process.env.VERCEL;
+  const key = process.env.BNL_API_KEY;
+  process.env.VERCEL = "1";
+  process.env.BNL_API_KEY = PUBLIC_BNL_KEY;
+  assert.equal(bnlApiKey(), "");
+  assert.equal(bnlKeyMatches(PUBLIC_BNL_KEY), false);
+  process.env.BNL_API_KEY = "a-private-summit-key";
+  assert.equal(bnlKeyMatches(PUBLIC_BNL_KEY), false);
+  assert.equal(bnlKeyMatches("a-private-summit-key"), true);
+  if (vercel === undefined) delete process.env.VERCEL;
+  else process.env.VERCEL = vercel;
+  if (key === undefined) delete process.env.BNL_API_KEY;
+  else process.env.BNL_API_KEY = key;
   const demo = process.env.DEMO_MODE;
   const secret = process.env.SESSION_SECRET;
   process.env.DEMO_MODE = "false";

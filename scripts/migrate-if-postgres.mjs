@@ -10,12 +10,15 @@ if (!usePostgres()) {
 
 preparePrismaSchema();
 
-if (!process.env.DIRECT_URL) {
+if (!process.env.DIRECT_URL || !process.env.DIRECT_URL.startsWith("postgres")) {
   // Vercel Prisma Postgres sets DATABASE_URL to the direct host.
-  // A classic setup that already uses DATABASE_URL as the direct string is the same fallback.
+  // A website URL in DIRECT_URL must not be used as a database connection.
   process.env.DIRECT_URL = process.env.DATABASE_URL;
-  console.log("[prisma] DIRECT_URL was empty, using DATABASE_URL for migrations");
+  console.log("[prisma] DIRECT_URL was empty or not postgres, using DATABASE_URL for migrations");
 }
 
 const result = spawnSync("npx prisma migrate deploy", { stdio: "inherit", shell: true, env: process.env });
-process.exit(result.status ?? 1);
+if ((result.status ?? 1) !== 0) process.exit(result.status ?? 1);
+
+const seed = spawnSync("npx tsx prisma/seed/index.ts --reference", { stdio: "inherit", shell: true, env: process.env });
+process.exit(seed.status ?? 1);

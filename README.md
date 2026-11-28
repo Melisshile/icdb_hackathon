@@ -38,18 +38,20 @@ SESSION_SECRET=a-long-random-string-you-keep-secret
 
 Leave `DEMO_ENABLED=true` for the summit and set `DEMO_GATE` to a passphrase you tell the judges in the room. On Vercel, `/demo` stays closed until that passphrase is set, so the public URL is not an admin login. Set `DEMO_ENABLED=false` when the sample door should close. Real registration on `/` keeps working either way. Hosted sign-in does not return the one-time code. Set `OTP_WEBHOOK_URL` when you connect SMS or email.
 
-The Vercel build runs `prisma migrate deploy` when `DATABASE_URL` starts with `postgres`. It does not seed. After the first successful deploy, load the sample personas once from this laptop (this wipes that database):
+The Vercel build runs `prisma migrate deploy` when `DATABASE_URL` starts with `postgres`, then `npm run seed:reference`. That upserts partners and logbook templates only. It does not create people. After the first successful deploy, and only while nobody has registered for real, load the sample personas once from this laptop (this wipes that database):
 
 ```bat
-cd /d C:\Users\HileKp\Downloads\dev\icdb_hackathon
+cd /d C:\Users\HileKp\Downloads\dev\n1\icdb_hackathon
 set DATABASE_URL=postgres://USER:PASSWORD@db.prisma.io:5432/postgres?sslmode=require
 set DIRECT_URL=%DATABASE_URL%
 set SEED_RESET=yes
 npx prisma migrate deploy
-npm run seed
+npm run seed:demo
 ```
 
-Use the direct host (`db.prisma.io`) for that seed, not the pooled host. Do not run `npm run seed` again after real people have registered. New registrations stay in the database and are not sample personas.
+`DIRECT_URL` must be that postgres URL, not the website address. Use the direct host (`db.prisma.io`), not the pooled host. `npm run seed:demo` refuses to run once any user has `demoPersona` false. Do not set `SEED_FORCE` to get past that. New registrations stay in the database and are not sample personas.
+
+Also set `BNL_API_KEY` to a long random value. On Vercel the public demo key is rejected. Set `OTP_DEMO_ALLOWLIST=*.demo` so the sample emails can show a code if SMS is down. Real numbers never see the code. Set `DEMO_GATE` or `/demo` stays closed.
 
 Evidence files are stored in the database, so uploads survive on Vercel. The laptop still keeps a copy under `storage\uploads`.
 
@@ -139,7 +141,7 @@ Next.js 16 App Router (TypeScript, React 19, Tailwind CSS 4)
  │                       audit hash chain, consent, bnl + bnl-mock, poe (pdf-lib + QR),
  │                       forms-xlsx (exceljs), person-import, said (SA ID check), access (RBAC)
  ├─ prisma/schema.prisma 21 models; SQLite for the demo, PostgreSQL-ready (change provider + URL)
- ├─ prisma/seed.ts       deterministic SA sample data (re-runnable)
+ ├─ prisma/seed/          reference upserts, then guarded demo personas
  └─ storage/uploads/     evidence files, served only through /api/evidence/[id] after an RBAC check
 ```
 

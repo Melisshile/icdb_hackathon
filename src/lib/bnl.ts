@@ -21,7 +21,7 @@ async function callBnl(method: "POST" | "DELETE", learnerNumber: string, payload
     }
   }
   // Built-in mock (offline-friendly for the venue)
-  return method === "POST" ? bnlUpsert(payload!, bnlApiKey()) : bnlDelete(learnerNumber, bnlApiKey());
+  return method === "POST" ? bnlUpsert(payload!, bnlApiKey(), { trusted: true }) : bnlDelete(learnerNumber, bnlApiKey(), { trusted: true });
 }
 
 export async function buildBnlPayload(userId: string): Promise<BnlLearnerPayload | null> {

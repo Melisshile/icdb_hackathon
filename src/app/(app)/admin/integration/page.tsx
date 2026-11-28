@@ -43,7 +43,7 @@ export default async function Integration() {
             <li key={e.id}>
               <details className="rounded-xl border border-slate-200">
                 <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                  <span><Badge tone={e.status === "ACCEPTED" ? "green" : e.status === "FAILED" ? "red" : "slate"}>{e.status}</Badge> <b className="ml-1">{e.operation}</b> {e.user.name} <span className="font-mono text-xs text-slate-500">{e.user.learnerNumber}</span></span>
+                  <span><Badge tone={e.status === "ACCEPTED" ? "green" : e.status === "FAILED" ? "red" : "slate"}>{e.status}</Badge> <b className="ml-1">{e.operation}</b> {e.user?.name ?? "Delivery"} <span className="font-mono text-xs text-slate-500">{e.user?.learnerNumber ?? ""}</span></span>
                   <span className="text-xs text-slate-500">HTTP {e.httpStatus ?? "-"} - {fmtDateTime(e.createdAt)} {e.reference && <span className="font-mono">{e.reference}</span>}</span>
                 </summary>
                 <div className="grid gap-2 border-t border-slate-100 p-3 md:grid-cols-2">

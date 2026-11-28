@@ -1,8 +1,10 @@
 // Sets the Prisma generator and datasource from DATABASE_URL.
 // file:... stays SQLite (laptop). postgres... uses PostgreSQL and the Vercel engine.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { assertNoDuplicateEnvKeys } from "../src/lib/env-file.mjs";
 
 function loadEnvFile() {
+  assertNoDuplicateEnvKeys();
   if (!existsSync(".env")) return;
   for (const line of readFileSync(".env", "utf8").split(/\r?\n/)) {
     const match = line.match(/^([A-Z0-9_]+)=(.*)$/);

@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { prisma } from "./db";
+import { dbProvider, prisma } from "./db";
 import { sessionSecret } from "./session-token";
 
 type Tx = PrismaClient | Prisma.TransactionClient;
@@ -35,7 +35,7 @@ async function writeAudit(
   tx: Tx,
   entry: { actorId: string | null; action: string; entityType: string; entityId: string; detail: Record<string, unknown> | string; at?: Date },
 ) {
-  const postgres = (process.env.DATABASE_URL_POOLED || process.env.DATABASE_URL || "").startsWith("postgres");
+  const postgres = dbProvider() === "postgresql";
   if (postgres) {
     await tx.$executeRaw`
       INSERT INTO "AuditCounter" ("id", "nextSeq")

@@ -305,8 +305,8 @@ model Consent {
 /// Outbound integration log (INT-1): every call to the CBE BNL mock API
 model IntegrationEvent {
   id         String   @id @default(cuid())
-  userId     String
-  user       User     @relation(fields: [userId], references: [id])
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
   system     String // CBE_BNL
   operation  String // UPSERT_LEARNER | WITHDRAW_LEARNER
   status     String // ACCEPTED | FAILED | SKIPPED

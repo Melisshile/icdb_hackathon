@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { isOtpAllowlisted } from "./messaging/otp-allowlist";
 
 export const SESSION_COOKIE = "cidb_lms_session";
 const MAX_AGE = 60 * 60 * 12; // 12 hours
@@ -42,7 +43,8 @@ export function demoGateToken(gate = process.env.DEMO_GATE ?? ""): string {
  * The one-time code is shown only on the local demo.
  * A hosted site never puts it in the response. Set OTP_WEBHOOK_URL to deliver it.
  */
-export function revealOtpCode(): boolean {
+export function revealOtpCode(contact?: string): boolean {
+  if (contact && isOtpAllowlisted(contact)) return true;
   if ((process.env.OTP_SHOW_CODE ?? "").toLowerCase() === "false") return false;
   if (process.env.VERCEL === "1") return false;
   if (process.env.SMS_PROVIDER || process.env.EMAIL_PROVIDER || process.env.OTP_WEBHOOK_URL) return false;
