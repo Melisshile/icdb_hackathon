@@ -4,10 +4,12 @@ import { useState } from "react";
 import { Camera, Minus, Plus, WifiOff } from "lucide-react";
 import { compressImage, kb } from "@/lib/client-image";
 import { readQueue, writeQueue } from "./OfflineSync";
+import { copyFor, type Locale } from "@/i18n/messages";
 
 type Outcome = { code: string; title: string; targetHours: number };
 
-export function EntryForm({ outcomes, guidance, projects }: { outcomes: Outcome[]; guidance: string; projects: { id: string; name: string; active: boolean }[] }) {
+export function EntryForm({ outcomes, guidance, projects, locale = "en" }: { outcomes: Outcome[]; guidance: string; projects: { id: string; name: string; active: boolean }[]; locale?: Locale }) {
+  const c = copyFor(locale);
   const router = useRouter();
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
@@ -69,9 +71,9 @@ export function EntryForm({ outcomes, guidance, projects }: { outcomes: Outcome[
     return (
       <div className="card p-5 text-center">
         <WifiOff className="mx-auto text-slate-500" size={32} />
-        <h2 className="mt-2 text-lg font-bold text-navy-900">Saved on your phone</h2>
-        <p className="mt-1 text-sm text-slate-600">No connection right now. Your entry will be sent to your mentor automatically when you are back online. Add photos after it syncs.</p>
-        <button className="btn-primary mt-4" onClick={() => { setSavedOffline(false); setActivity(""); setNotes(""); }}>Add another</button>
+        <h2 className="mt-2 text-lg font-bold text-navy-900">{c.savedPhone}</h2>
+        <p className="mt-1 text-sm text-slate-600">{c.savedPhoneHelp}</p>
+        <button className="btn-primary mt-4" onClick={() => { setSavedOffline(false); setActivity(""); setNotes(""); }}>{c.addAnother}</button>
       </div>
     );
 
@@ -80,23 +82,23 @@ export function EntryForm({ outcomes, guidance, projects }: { outcomes: Outcome[
     <form onSubmit={submit} className="space-y-4">
       <div className="card space-y-4 p-4">
         <div className="grid grid-cols-2 gap-3">
-          <div><label className="label" htmlFor="date">Date</label><input id="date" type="date" className="input" max={today} value={date} onChange={(e) => setDate(e.target.value)} required /></div>
+          <div><label className="label" htmlFor="date">{c.date}</label><input id="date" type="date" className="input" max={today} value={date} onChange={(e) => setDate(e.target.value)} required /></div>
           <div>
-            <span className="label">Hours</span>
+            <span className="label">{c.hours}</span>
             <div className="flex items-center gap-1">
-              <button type="button" className="btn-outline px-3" onClick={() => setHrs(Math.max(0.5, hrs - 0.5))} aria-label="Less hours"><Minus size={16} /></button>
-              <input className="input text-center font-bold" inputMode="decimal" value={hrs} onChange={(e) => setHrs(Number(e.target.value) || 0)} aria-label="Hours" />
-              <button type="button" className="btn-outline px-3" onClick={() => setHrs(Math.min(168, hrs + 0.5))} aria-label="More hours"><Plus size={16} /></button>
+              <button type="button" className="btn-outline px-3" onClick={() => setHrs(Math.max(0.5, hrs - 0.5))} aria-label={c.lessHours}><Minus size={16} /></button>
+              <input className="input text-center font-bold" inputMode="decimal" value={hrs} onChange={(e) => setHrs(Number(e.target.value) || 0)} aria-label={c.hours} />
+              <button type="button" className="btn-outline px-3" onClick={() => setHrs(Math.min(168, hrs + 0.5))} aria-label={c.moreHours}><Plus size={16} /></button>
             </div>
           </div>
         </div>
         {projects.length > 0 && (
-          <div><label className="label" htmlFor="proj">Site / project</label><select id="proj" className="input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
+          <div><label className="label" htmlFor="proj">{c.project}</label><select id="proj" className="input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></div>
         )}
       </div>
 
       <fieldset className="card p-4">
-        <legend className="px-1 text-sm font-bold text-navy-900">Which outcome / section does this count towards?</legend>
+        <legend className="px-1 text-sm font-bold text-navy-900">{c.outcome}</legend>
         <p className="mb-2 text-xs text-slate-500">{guidance}</p>
         <div className="grid gap-2 sm:grid-cols-2">
           {outcomes.map((o) => (
@@ -109,13 +111,13 @@ export function EntryForm({ outcomes, guidance, projects }: { outcomes: Outcome[
 
       <div className="card space-y-3 p-4">
         <div>
-          <label className="label" htmlFor="act">What did you do?</label>
+          <label className="label" htmlFor="act">{c.what}</label>
           <textarea id="act" className="input min-h-24" maxLength={400} required placeholder={sel ? `e.g. ${sel.title.toLowerCase()} on Block B` : "Describe the task in simple words"} value={activity} onChange={(e) => setActivity(e.target.value)} />
         </div>
-        <div><label className="label" htmlFor="notes">Notes (optional)</label><input id="notes" className="input" maxLength={1000} placeholder="Drawing reference, who you worked with..." value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
+        <div><label className="label" htmlFor="notes">{c.notes}</label><input id="notes" className="input" maxLength={1000} placeholder={c.optional} value={notes} onChange={(e) => setNotes(e.target.value)} /></div>
         <div>
-          <span className="label">Evidence (photo or document)</span>
-          <label className="btn-outline w-full cursor-pointer"><Camera size={18} /> Take photo / choose file<input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" multiple onChange={(e) => addFiles(e.target.files)} /></label>
+          <span className="label">{c.evidence}</span>
+          <label className="btn-outline w-full cursor-pointer"><Camera size={18} aria-hidden /> {c.takePhoto}<input type="file" className="sr-only" accept="image/jpeg,image/png,image/webp,application/pdf" capture="environment" multiple onChange={(e) => addFiles(e.target.files)} /></label>
           {files.length > 0 && (
             <ul className="mt-2 space-y-1 text-sm">
               {files.map((f, i) => (
@@ -127,7 +129,7 @@ export function EntryForm({ outcomes, guidance, projects }: { outcomes: Outcome[
         </div>
       </div>
       {err && <p className="text-sm font-semibold text-red-700" role="alert">{err}</p>}
-      <button className="btn-primary w-full py-4 text-base" disabled={busy}>{busy ? "Saving..." : "Save and send to mentor"}</button>
+      <button className="btn-primary w-full py-4 text-base" disabled={busy}>{busy ? c.saving : c.saveMentor}</button>
     </form>
   );
 }

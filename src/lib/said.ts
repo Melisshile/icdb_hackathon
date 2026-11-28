@@ -25,8 +25,20 @@ export function checkSaId(id: string, now = new Date()) {
   return { valid: true, age: Math.floor(age), gender, citizen, youth: age >= 18 && age <= 35 } as const;
 }
 
+function idPepper(): string {
+  const pepper = process.env.ID_HASH_PEPPER ?? "";
+  return pepper || sessionSecret();
+}
+
 export function hashId(id: string): string {
-  return createHmac("sha256", sessionSecret() + ":id").update(id.replace(/\s/g, "")).digest("hex");
+  return createHmac("sha256", idPepper() + ":id").update(id.replace(/\s/g, "")).digest("hex");
+}
+
+/** BUILD youth is 18 to 35. Under 18 is a minor. No ID means the person declined to say. */
+export function ageBandFor(age: number): "MINOR" | "YOUTH" | "ADULT" {
+  if (age < 18) return "MINOR";
+  if (age <= 35) return "YOUTH";
+  return "ADULT";
 }
 
 export function maskId(id: string): string {

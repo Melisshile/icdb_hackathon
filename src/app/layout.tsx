@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { readLocale } from "@/i18n/messages";
 
 export const metadata: Metadata = {
   title: { default: "cidb LMS - Learner Management System", template: "%s | cidb LMS" },
@@ -18,11 +19,13 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const c = await cookies();
+  const locale = readLocale(c.get("cidb_lang")?.value);
   const cls = [c.get("lite")?.value === "1" ? "lite" : "", c.get("bigtext")?.value === "1" ? "text-lg-mode" : ""].join(" ").trim();
   return (
-    <html lang="en-ZA" className={cls || undefined}>
+    <html lang={locale === "en" ? "en-ZA" : locale} className={cls || undefined}>
       <body className="min-h-dvh">
-        {children}
+        <a href="#content" className="skip-link">Skip to content</a>
+        <div id="content">{children}</div>
         <ServiceWorker />
       </body>
     </html>

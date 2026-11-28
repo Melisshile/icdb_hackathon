@@ -4,6 +4,7 @@ import { ok, readJson, str } from "@/lib/http";
 import { assertOtpQuota, createOtpCode, normaliseContact, storeOtp } from "@/lib/otp";
 import { isOtpAllowlisted } from "@/lib/messaging/otp-allowlist";
 import { otpProviderConfigured, OtpDeliveryError, sendOtp } from "@/lib/messaging/send-otp";
+import { allowRate, clientIp } from "@/lib/rate-limit";
 
 /** Status only. The contact and the code never go into the log. */
 async function logDeliveryFailure(httpStatus: number) {
@@ -50,6 +51,7 @@ async function deliverOtp(kind: "phone" | "email", to: string, code: string): Pr
 export const POST = handle(async (req: Request) => {
   const body = await readJson<{ contact?: string; purpose?: string }>(req);
   const c = normaliseContact(str(body.contact, "Phone or email"));
+  if (!allowRate(`otp:${clientIp(req)}`, 5, 60_000)) throw new ApiError(429, "Too many codes from this network. Wait a minute and try again.");
   await assertOtpQuota(c.value);
   const code = createOtpCode();
   const existing = await prisma.user.findFirst({ where: c.kind === "email" ? { email: c.value } : { phone: c.value } });

@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { HardHat, GraduationCap, Award, ShieldCheck, Check } from "lucide-react";
+import { copyFor, type Locale } from "@/i18n/messages";
 
 type Partner = { id: string; name: string; type: string; sharedData: string; code: string };
-type Props = { assisted: boolean; actorName: string | null; partners: Partner[]; institutions: { id: string; name: string }[]; disciplines: string[]; levels: string[]; provinces: string[] };
+type Props = { assisted: boolean; actorName: string | null; partners: Partner[]; institutions: { id: string; name: string }[]; disciplines: string[]; levels: string[]; provinces: string[]; locale?: Locale };
 
 const TYPES = [
   { v: "LEARNER", t: "Learner", d: "Apprentice, artisan or occupational learner (trade, QCTO, skills programme)", Icon: HardHat },
@@ -12,6 +13,7 @@ const TYPES = [
 ];
 
 export function RegisterWizard(p: Props) {
+  const c = copyFor(p.locale ?? "en");
   const [step, setStep] = useState(0);
   const [startedAt] = useState(() => Date.now());
   const [elapsed, setElapsed] = useState(0);
@@ -19,7 +21,7 @@ export function RegisterWizard(p: Props) {
   const [contact, setContact] = useState("");
   const [code, setCode] = useState("");
   const [otp, setOtp] = useState<{ demoCode?: string; message: string } | null>(null);
-  const [f, setF] = useState({ firstName: "", surname: "", discipline: "", level: "", province: "", municipality: "", institutionId: "", gender: "", idNumber: "" });
+  const [f, setF] = useState({ firstName: "", surname: "", discipline: "", level: "", province: "", municipality: "", institutionId: "", gender: "", idNumber: "", guardianConsent: false });
   const [consents, setConsents] = useState<Record<string, boolean>>({});
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -30,7 +32,7 @@ export function RegisterWizard(p: Props) {
     return () => clearInterval(t);
   }, [startedAt]);
 
-  const steps = ["You are a...", p.assisted ? "Contact" : "Verify phone/email", "Your details", "Sharing & consent"];
+  const steps = [c.stepYou, p.assisted ? c.learnerContact : c.stepContact, c.stepDetails, c.stepConsent];
   const mmss = `${Math.floor(elapsed / 60000)}:${String(Math.floor((elapsed % 60000) / 1000)).padStart(2, "0")}`;
   const relevant = useMemo(() => p.partners.filter((x) => {
     if (x.type === "PROFESSIONAL_BODY") return type === "CANDIDATE";
@@ -46,7 +48,7 @@ export function RegisterWizard(p: Props) {
     const d = await res.json();
     setBusy(false);
     if (!res.ok) return setErr(d.error);
-    if (d.exists) return setErr("This phone or email is already registered. Use 'Sign in' on the home page.");
+    if (d.exists) return setErr(c.already);
     setOtp(d);
   }
 
@@ -65,7 +67,7 @@ export function RegisterWizard(p: Props) {
     return (
       <div className="card p-6 text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><Check size={30} /></div>
-        <h1 className="mt-3 text-2xl font-bold text-navy-900">{p.assisted ? "Learner registered" : "Welcome to the cidb LMS!"}</h1>
+        <h1 className="mt-3 text-2xl font-bold text-navy-900">{p.assisted ? c.learnerRegistered : c.welcome}</h1>
         <p className="mt-1 text-slate-600">Learner number <b>{done.learnerNumber}</b> - registered in <b>{mmss}</b>.</p>
         <p className="mt-3 text-sm text-slate-500">Opening {p.assisted ? "the learner profile" : "your BUILD Passport"}...</p>
       </div>
@@ -75,11 +77,11 @@ export function RegisterWizard(p: Props) {
     <div>
       {p.assisted && (
         <div className="mb-4 rounded-xl border-2 border-gold-500 bg-gold-300/20 p-3 text-sm">
-          <b>Assisted registration (REG-6).</b> {p.actorName} is registering a learner on their behalf. Ask the learner for each consent choice - never decide for them.
+          <b>{c.assisted}</b> {p.actorName}
         </div>
       )}
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-xl font-bold text-navy-900">{p.assisted ? "Register a learner" : "Create your BUILD Passport"}</h1>
+        <h1 className="text-xl font-bold text-navy-900">{p.assisted ? c.registerLearner : c.passport}</h1>
         <span className="chip bg-navy-900 text-white" aria-live="off">&#9201; {mmss}</span>
       </div>
       <ol className="mb-5 grid grid-cols-4 gap-1" aria-label="Progress">
@@ -94,74 +96,79 @@ export function RegisterWizard(p: Props) {
       <div className="card p-4 sm:p-5">
         {step === 0 && (
           <fieldset>
-            <legend className="mb-3 text-lg font-bold text-navy-900">Which one describes you best?</legend>
+            <legend className="mb-3 text-lg font-bold text-navy-900">{c.which}</legend>
             <div className="space-y-2">
-              {TYPES.map(({ v, t, d, Icon }) => (
+              {TYPES.map(({ v, Icon }) => {
+                const label = v === "LEARNER" ? c.learner : v === "STUDENT" ? c.student : c.candidate;
+                const detail = v === "LEARNER" ? c.learnerD : v === "STUDENT" ? c.studentD : c.candidateD;
+                return (
                 <button key={v} type="button" onClick={() => { setType(v); setStep(1); }} className={`flex w-full items-start gap-3 rounded-xl border-2 p-3 text-left transition ${type === v ? "border-gold-500 bg-gold-300/20" : "border-slate-200 hover:border-navy-700"}`} aria-pressed={type === v}>
-                  <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-navy-900 text-gold-400"><Icon size={22} /></span>
-                  <span><span className="block text-base font-bold text-navy-900">{t}</span><span className="block text-sm text-slate-600">{d}</span></span>
+                  <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-navy-900 text-gold-400"><Icon size={22} aria-hidden /></span>
+                  <span><span className="block text-base font-bold text-navy-900">{label}</span><span className="block text-sm text-slate-600">{detail}</span></span>
                 </button>
-              ))}
+                );
+              })}
             </div>
           </fieldset>
         )}
 
         {step === 1 && (
           <div className="space-y-3">
-            <h2 className="text-lg font-bold text-navy-900">{p.assisted ? "Learner's cellphone or email" : "Your cellphone number or email"}</h2>
-            <p className="text-sm text-slate-600">Use either one. {p.assisted ? "The learner will sign in with it later." : "We send a one-time code - no password needed."}</p>
+            <h2 className="text-lg font-bold text-navy-900">{p.assisted ? c.learnerContact : c.yourContact}</h2>
+            <p className="text-sm text-slate-600">{p.assisted ? c.assistedContactHelp : c.contactHelp}</p>
             <input className="input" inputMode="email" placeholder="071 234 5678 or name@email.com" value={contact} onChange={(e) => setContact(e.target.value)} disabled={!!otp} aria-label="Cellphone or email" />
-            {!p.assisted && !otp && <button className="btn-primary w-full" disabled={busy || contact.length < 6} onClick={sendCode}>{busy ? "Sending..." : "Send code"}</button>}
+            {!p.assisted && !otp && <button className="btn-primary w-full" disabled={busy || contact.length < 6} onClick={sendCode}>{busy ? c.sending : c.sendCode}</button>}
             {!p.assisted && otp && (
               <>
-                <p className="text-sm text-slate-600">{otp.message}. Enter the 6-digit code.</p>
+                <p className="text-sm text-slate-600">{otp.message}. {c.enterCode}</p>
                 {otp.demoCode && <p className="rounded-lg bg-gold-300/40 px-3 py-2 text-sm">Your code: <b className="tracking-widest">{otp.demoCode}</b></p>}
                 <input className="input text-center text-2xl tracking-[0.5em]" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} aria-label="6-digit code" />
               </>
             )}
             {err && <p className="text-sm font-semibold text-red-700" role="alert">{err}</p>}
             <div className="flex gap-2">
-              <button className="btn-outline" onClick={() => setStep(0)}>Back</button>
-              <button className="btn-gold flex-1" disabled={p.assisted ? contact.length < 6 : code.length !== 6} onClick={() => { setErr(null); setStep(2); }}>Continue</button>
+              <button className="btn-outline" onClick={() => setStep(0)}>{c.back}</button>
+              <button className="btn-gold flex-1" disabled={p.assisted ? contact.length < 6 : code.length !== 6} onClick={() => { setErr(null); setStep(2); }}>{c.continue}</button>
             </div>
           </div>
         )}
 
         {step === 2 && (
           <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); setStep(3); }}>
-            <h2 className="text-lg font-bold text-navy-900">A few details</h2>
-            <p className="text-sm text-slate-600">We only ask what is needed for your logbook and matching (POPIA).</p>
+            <h2 className="text-lg font-bold text-navy-900">{c.details}</h2>
+            <p className="text-sm text-slate-600">{c.detailsHelp}</p>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className="label" htmlFor="fn">First name</label><input id="fn" className="input" required value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} autoComplete="given-name" /></div>
-              <div><label className="label" htmlFor="sn">Surname</label><input id="sn" className="input" required value={f.surname} onChange={(e) => setF({ ...f, surname: e.target.value })} autoComplete="family-name" /></div>
+              <div><label className="label" htmlFor="fn">{c.firstName}</label><input id="fn" className="input" required value={f.firstName} onChange={(e) => setF({ ...f, firstName: e.target.value })} autoComplete="given-name" /></div>
+              <div><label className="label" htmlFor="sn">{c.surname}</label><input id="sn" className="input" required value={f.surname} onChange={(e) => setF({ ...f, surname: e.target.value })} autoComplete="family-name" /></div>
             </div>
-            <div><label className="label" htmlFor="disc">Discipline / trade</label><select id="disc" className="input" required value={f.discipline} onChange={(e) => setF({ ...f, discipline: e.target.value })}><option value="">Choose...</option>{p.disciplines.map((d) => <option key={d}>{d}</option>)}</select></div>
-            <div><label className="label" htmlFor="lvl">Qualification level</label><select id="lvl" className="input" required value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}><option value="">Choose...</option>{p.levels.map((d) => <option key={d}>{d}</option>)}</select></div>
+            <div><label className="label" htmlFor="disc">{c.discipline}</label><select id="disc" className="input" required value={f.discipline} onChange={(e) => setF({ ...f, discipline: e.target.value })}><option value="">{c.choose}</option>{p.disciplines.map((d) => <option key={d}>{d}</option>)}</select></div>
+            <div><label className="label" htmlFor="lvl">{c.level}</label><select id="lvl" className="input" required value={f.level} onChange={(e) => setF({ ...f, level: e.target.value })}><option value="">{c.choose}</option>{p.levels.map((d) => <option key={d}>{d}</option>)}</select></div>
             <div className="grid grid-cols-2 gap-3">
-              <div><label className="label" htmlFor="prov">Province</label><select id="prov" className="input" required value={f.province} onChange={(e) => setF({ ...f, province: e.target.value })}><option value="">Choose...</option>{p.provinces.map((d) => <option key={d}>{d}</option>)}</select></div>
-              <div><label className="label" htmlFor="mun">Town / municipality</label><input id="mun" className="input" placeholder="Optional" value={f.municipality} onChange={(e) => setF({ ...f, municipality: e.target.value })} /></div>
+              <div><label className="label" htmlFor="prov">{c.province}</label><select id="prov" className="input" required value={f.province} onChange={(e) => setF({ ...f, province: e.target.value })}><option value="">{c.choose}</option>{p.provinces.map((d) => <option key={d}>{d}</option>)}</select></div>
+              <div><label className="label" htmlFor="mun">{c.town}</label><input id="mun" className="input" placeholder={c.optional} value={f.municipality} onChange={(e) => setF({ ...f, municipality: e.target.value })} /></div>
             </div>
             {type !== "CANDIDATE" && (
-              <div><label className="label" htmlFor="inst">College / university</label><select id="inst" className="input" value={f.institutionId} onChange={(e) => setF({ ...f, institutionId: e.target.value })}><option value="">Not listed / none</option>{p.institutions.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></div>
+              <div><label className="label" htmlFor="inst">{c.college}</label><select id="inst" className="input" value={f.institutionId} onChange={(e) => setF({ ...f, institutionId: e.target.value })}><option value="">{c.notListed}</option>{p.institutions.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></div>
             )}
             <details className="rounded-xl border border-slate-200 p-3">
-              <summary className="cursor-pointer text-sm font-semibold text-navy-900">Optional: SA ID for cidb eligibility check (REG-5)</summary>
-              <p className="mt-2 text-xs text-slate-600">BUILD beneficiaries must be registered with the cidb and counted once. Your ID is checked on this device and server, then stored only as a one-way hash and the last 4 digits. Sample IDs only in this demo, e.g. <code>0105205123083</code>.</p>
-              <input className="input mt-2" inputMode="numeric" maxLength={13} placeholder="13-digit ID number" value={f.idNumber} onChange={(e) => setF({ ...f, idNumber: e.target.value.replace(/\D/g, "") })} aria-label="SA ID number" />
-              <label className="label mt-3" htmlFor="gen">Gender (for BUILD transformation reporting)</label>
-              <select id="gen" className="input" value={f.gender} onChange={(e) => setF({ ...f, gender: e.target.value })}><option value="">Prefer not to say</option><option>Female</option><option>Male</option></select>
+              <summary className="cursor-pointer text-sm font-semibold text-navy-900">{c.idSummary}</summary>
+              <p className="mt-2 text-xs text-slate-600">{c.idHelp}</p>
+              <input className="input mt-2" inputMode="numeric" maxLength={13} placeholder="13" value={f.idNumber} onChange={(e) => setF({ ...f, idNumber: e.target.value.replace(/\D/g, "") })} aria-label="SA ID number" />
+              <label className="label mt-3" htmlFor="gen">{c.gender}</label>
+              <select id="gen" className="input" value={f.gender} onChange={(e) => setF({ ...f, gender: e.target.value })}><option value="">{c.preferNot}</option><option value="Female">{c.female}</option><option value="Male">{c.male}</option></select>
+              <label className="mt-3 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" checked={f.guardianConsent} onChange={(e) => setF({ ...f, guardianConsent: e.target.checked })} /> {c.guardian}</label>
             </details>
             <div className="flex gap-2">
-              <button type="button" className="btn-outline" onClick={() => setStep(1)}>Back</button>
-              <button className="btn-gold flex-1">Continue</button>
+              <button type="button" className="btn-outline" onClick={() => setStep(1)}>{c.back}</button>
+              <button className="btn-gold flex-1">{c.continue}</button>
             </div>
           </form>
         )}
 
         {step === 3 && (
           <div className="space-y-3">
-            <h2 className="flex items-center gap-2 text-lg font-bold text-navy-900"><ShieldCheck size={20} /> Who may see your record?</h2>
-            <p className="text-sm text-slate-600">Everything is <b>off</b> until you switch it on. You can change or withdraw this at any time under <b>Sharing</b>. Each choice gets a consent receipt.</p>
+            <h2 className="flex items-center gap-2 text-lg font-bold text-navy-900"><ShieldCheck size={20} aria-hidden /> {c.whoSees}</h2>
+            <p className="text-sm text-slate-600">{c.consentHelp} <a className="font-semibold underline" href="/privacy">{c.privacy}</a></p>
             <ul className="space-y-2">
               {relevant.map((x) => (
                 <li key={x.id} className="flex items-start gap-3 rounded-xl border-2 border-slate-200 p-3">
@@ -178,8 +185,8 @@ export function RegisterWizard(p: Props) {
             <p className="text-xs text-slate-500">Responsible party: cidb. Purpose: learner registration, BUILD Standard reporting and, if you allow it, sharing with the partners above. Sample data only.</p>
             {err && <p className="text-sm font-semibold text-red-700" role="alert">{err}</p>}
             <div className="flex gap-2">
-              <button className="btn-outline" onClick={() => setStep(2)}>Back</button>
-              <button className="btn-success flex-1" disabled={busy} onClick={() => submit()}>{busy ? "Creating..." : p.assisted ? "Register learner" : "Create my profile"}</button>
+              <button className="btn-outline" onClick={() => setStep(2)}>{c.back}</button>
+              <button className="btn-success flex-1" disabled={busy} onClick={() => submit()}>{busy ? c.creating : p.assisted ? c.registerLearner : c.createProfile}</button>
             </div>
           </div>
         )}

@@ -8,12 +8,12 @@ import { audit } from "@/lib/audit";
 import { setConsent } from "@/lib/consent";
 import { withLearnerNumber } from "@/lib/learner-number";
 import { registrationMentorId } from "@/lib/guards";
-import { checkSaId, hashId, maskId } from "@/lib/said";
+import { ageBandFor, checkSaId, hashId, maskId } from "@/lib/said";
 import { notify } from "@/lib/notify";
 
 type Body = {
   contact?: string; code?: string; learnerType?: string; firstName?: string; surname?: string; discipline?: string; level?: string; province?: string;
-  municipality?: string; institutionId?: string; gender?: string; idNumber?: string; consents?: Record<string, boolean>; startedAt?: number; mentorId?: string;
+  municipality?: string; institutionId?: string; gender?: string; idNumber?: string; consents?: Record<string, boolean>; startedAt?: number; mentorId?: string; guardianConsent?: boolean;
 };
 
 function templateFor(type: string, discipline: string): string | null {
@@ -53,16 +53,19 @@ export const POST = handle(async (req: Request) => {
   let eligibility = "PENDING";
   let idNumberHash: string | null = null;
   let idNumberMasked: string | null = null;
-  let gender = b.gender && ["Female", "Male"].includes(b.gender) ? b.gender : null;
+  const gender = b.gender && ["Female", "Male"].includes(b.gender) ? b.gender : null;
+  let ageBand = "DECLINED";
   const idRaw = (b.idNumber ?? "").replace(/\s/g, "");
   if (idRaw) {
     const chk = checkSaId(idRaw);
     if (!chk.valid) throw new ApiError(422, chk.reason);
+    if (chk.age < 16 || chk.age > 65) throw new ApiError(422, "A learner must be 16 to 65 years old.");
+    if (chk.age < 18 && b.guardianConsent !== true) throw new ApiError(422, "A person under 18 needs a parent or guardian to confirm this registration.");
     idNumberHash = hashId(idRaw);
     if (await prisma.user.findUnique({ where: { idNumberHash } })) throw new ApiError(409, "A learner with this ID number is already registered (a person is counted once).");
     idNumberMasked = maskId(idRaw);
-    eligibility = chk.age >= 16 && chk.age <= 65 ? "VERIFIED" : "PENDING";
-    gender = gender ?? chk.gender;
+    eligibility = "VERIFIED";
+    ageBand = ageBandFor(chk.age);
   }
 
   const institutionId = b.institutionId && (await prisma.partner.findUnique({ where: { id: b.institutionId } })) ? b.institutionId : null;
@@ -93,7 +96,7 @@ export const POST = handle(async (req: Request) => {
       province,
       municipality: b.municipality?.slice(0, 80) || null,
       gender,
-      ageBand: "DECLINED",
+      ageBand,
       institutionId,
       templateId,
       mentorId,

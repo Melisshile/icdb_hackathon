@@ -7,7 +7,7 @@ export function EvidenceList({ items, lite = false }: { items: Ev[]; lite?: bool
     <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {items.map((e) => (
         <li key={e.id} className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-          <a href={`/api/evidence/${e.id}`} target="_blank" rel="noreferrer" className="block">
+          <a href={`/api/evidence/${e.id}`} target="_blank" rel="noreferrer" className="block" aria-label={`Open evidence file ${e.fileName}`}>
             {e.mimeType.startsWith("image/") && !lite ? (
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -15,7 +15,7 @@ export function EvidenceList({ items, lite = false }: { items: Ev[]; lite?: bool
                 <div className="lite-show flex aspect-[4/3] items-center justify-center text-xs text-slate-500">Photo (tap to load)</div>
               </>
             ) : (
-              <div className="flex aspect-[4/3] items-center justify-center text-navy-700"><FileText size={32} /></div>
+              <div className="flex aspect-[4/3] items-center justify-center text-navy-700"><FileText size={32} aria-hidden /></div>
             )}
             <div className="px-2 py-1.5">
               <div className="truncate text-xs font-semibold text-navy-900">{e.fileName}</div>

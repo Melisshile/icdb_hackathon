@@ -9,7 +9,7 @@ import { Prisma } from "@prisma/client";
 import { parseHours } from "./hours-input";
 import { matchVacancy } from "./matching";
 import { activeLearnerKey } from "./placement";
-import { checkSaId } from "./said";
+import { checkSaId, ageBandFor } from "./said";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +17,9 @@ import { assertNoDuplicateEnvKeys } from "./env-file.mjs";
 import { refuseDemoWipe } from "../../prisma/seed/guard";
 import { DEMO_SESSION_SECRET, isDemoEnabled, revealOtpCode, sessionCookieSecure, sessionSecret } from "./session-token";
 import { signOffDigest } from "./signoff";
+import { allowRate, resetRateLimit, sameOrigin } from "./rate-limit";
+import { placementBlock } from "./logbook-access";
+import { copyFor } from "../i18n/messages";
 
 const now = new Date("2026-12-31T00:00:00.000Z");
 const start = new Date("2020-01-01T00:00:00.000Z");
@@ -250,4 +253,35 @@ test("BNL api key compare and production session secret", () => {
   else process.env.DEMO_MODE = demo;
   if (secret === undefined) delete process.env.SESSION_SECRET;
   else process.env.SESSION_SECRET = secret;
+});
+
+test("age band follows the ID age and does not invent a gender choice", () => {
+  assert.equal(ageBandFor(17), "MINOR");
+  assert.equal(ageBandFor(22), "YOUTH");
+  assert.equal(ageBandFor(40), "ADULT");
+});
+
+test("logbook hours stay on the learner's own placement", () => {
+  assert.equal(placementBlock(null, []), null);
+  assert.equal(placementBlock("pr-1", ["pr-1"]), null);
+  assert.ok(placementBlock("pr-2", ["pr-1"]));
+});
+
+test("the sixth code request from one network is refused", () => {
+  resetRateLimit();
+  for (let i = 0; i < 5; i++) assert.equal(allowRate("otp:test", 5, 60_000, 1_000), true);
+  assert.equal(allowRate("otp:test", 5, 60_000, 1_000), false);
+  assert.equal(allowRate("otp:test", 5, 60_000, 70_000), true);
+});
+
+test("a cross-site form post is rejected", () => {
+  assert.equal(sameOrigin(null, "icdbhackathon.vercel.app"), true);
+  assert.equal(sameOrigin("https://icdbhackathon.vercel.app", "icdbhackathon.vercel.app"), true);
+  assert.equal(sameOrigin("https://evil.example", "icdbhackathon.vercel.app"), false);
+});
+
+test("registration, logbook and consent have isiZulu and Afrikaans", () => {
+  assert.notEqual(copyFor("zu").passport, copyFor("en").passport);
+  assert.notEqual(copyFor("af").newEntry, copyFor("en").newEntry);
+  assert.notEqual(copyFor("zu").consentTitle, copyFor("en").consentTitle);
 });

@@ -1,7 +1,9 @@
 import { PrismaClient } from "@prisma/client";
 import { assertNoDuplicateEnvKeys } from "./env-file.mjs";
+import { assertProductionEnv } from "./env";
 
 assertNoDuplicateEnvKeys();
+assertProductionEnv();
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 

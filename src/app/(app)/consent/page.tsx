@@ -5,6 +5,9 @@ import { ActionButton } from "@/components/ActionButton";
 import { fmtDateTime } from "@/lib/format";
 import { BNL_PARTNER_ID } from "@/lib/constants";
 import { ShieldCheck } from "lucide-react";
+import { cookies } from "next/headers";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { copyFor, readLocale } from "@/i18n/messages";
 
 export default async function ConsentPage() {
   const u = await requireUser(["LEARNER"]);
@@ -14,9 +17,12 @@ export default async function ConsentPage() {
     prisma.integrationEvent.findMany({ where: { userId: u.id }, orderBy: { createdAt: "desc" }, take: 10 }),
   ]);
   const order = (id: string) => (id === BNL_PARTNER_ID ? 0 : 1);
+  const locale = readLocale((await cookies()).get("cidb_lang")?.value);
+  const t = copyFor(locale);
   return (
     <div className="space-y-4">
-      <PageHeader title="Sharing & consent" subtitle="You decide who sees your record. Change it any time - every change gets a receipt (POPIA)." />
+      <div className="flex justify-end"><LanguageSwitcher locale={locale} /></div>
+      <PageHeader title={t.consentTitle} subtitle={t.consentSubtitle} />
       <ul className="space-y-3">
         {[...partners].sort((a, b) => order(a.id) - order(b.id)).map((p) => {
           const c = consents.find((x) => x.partnerId === p.id);
@@ -27,18 +33,18 @@ export default async function ConsentPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <h2 className="font-bold text-navy-900">{p.name}</h2>
-                    <p className="text-sm text-slate-600"><b>What they get:</b> {p.sharedData}</p>
+                    <p className="text-sm text-slate-600"><b>{t.whatTheyGet}:</b> {p.sharedData}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      {on ? <Badge tone="green">Sharing</Badge> : c?.status === "WITHDRAWN" ? <Badge tone="red">Withdrawn</Badge> : c?.status === "DECLINED" ? <Badge>Declined</Badge> : <Badge>Not asked yet</Badge>}
+                      {on ? <Badge tone="green">{t.sharing}</Badge> : c?.status === "WITHDRAWN" ? <Badge tone="red">{t.withdrawn}</Badge> : c?.status === "DECLINED" ? <Badge>{t.declined}</Badge> : <Badge>{t.notAsked}</Badge>}
                       {c?.givenAt && <span>Given {fmtDateTime(c.givenAt)}</span>}
                       {c?.withdrawnAt && <span>Withdrawn {fmtDateTime(c.withdrawnAt)}</span>}
                       {c && <span className="font-mono">Receipt {c.receiptNo}</span>}
                     </div>
                   </div>
                   {on ? (
-                    <ActionButton url="/api/consents" body={{ partnerId: p.id, decision: "WITHDRAWN" }} className="btn-outline" confirm={`Stop sharing with ${p.code}?${p.id === BNL_PARTNER_ID ? " Your record will be withdrawn from the CBE BNL." : ""}`}>Withdraw</ActionButton>
+                    <ActionButton url="/api/consents" body={{ partnerId: p.id, decision: "WITHDRAWN" }} className="btn-outline" confirm={`Stop sharing with ${p.code}?${p.id === BNL_PARTNER_ID ? " Your record will be withdrawn from the CBE BNL." : ""}`}>{t.withdraw}</ActionButton>
                   ) : (
-                    <ActionButton url="/api/consents" body={{ partnerId: p.id, decision: "GIVEN" }} className="btn-success">Allow</ActionButton>
+                    <ActionButton url="/api/consents" body={{ partnerId: p.id, decision: "GIVEN" }} className="btn-success">{t.share}</ActionButton>
                   )}
                 </div>
               </Card>

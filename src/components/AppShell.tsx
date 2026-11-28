@@ -81,7 +81,7 @@ export async function AppShell({ user, children }: { user: SessionUser; children
         )}
       </header>
 
-      <main className="print-full mx-auto max-w-6xl px-3 pt-4 pb-28 sm:px-5 lg:pb-10">
+      <main id="main" className="print-full mx-auto max-w-6xl px-3 pt-4 pb-28 sm:px-5 lg:pb-10">
         {role === "LEARNER" && <OfflineSync />}
         {children}
       </main>

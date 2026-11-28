@@ -7,6 +7,7 @@ import { parseOutcomes } from "@/lib/templates";
 import { visibleLearnerIds } from "@/lib/access";
 import { duplicateForCaller, learnerListScope } from "@/lib/guards";
 import { parseHours } from "@/lib/hours-input";
+import { placementBlock } from "@/lib/logbook-access";
 
 /** GET: entries the caller may see (SEC-1). Optional ?status=PENDING&learnerId= */
 export const GET = handle(async (req: Request) => {
@@ -46,11 +47,11 @@ export const POST = handle(async (req: Request) => {
       return ok({ duplicate: true, entry: dup });
     }
   }
+  const placements = await prisma.placement.findMany({ where: { learnerId: u.id, status: "ACTIVE" }, select: { projectId: true } });
   let projectId: string | null = b.projectId || null;
-  if (!projectId) {
-    const pl = await prisma.placement.findFirst({ where: { learnerId: u.id, status: "ACTIVE" } });
-    projectId = pl?.projectId ?? null;
-  }
+  if (!projectId) projectId = placements[0]?.projectId ?? null;
+  const blocked = placementBlock(projectId, placements.map((pl) => pl.projectId));
+  if (blocked) throw new ApiError(403, blocked);
   const entry = await prisma.logbookEntry.create({
     data: {
       learnerId: u.id,

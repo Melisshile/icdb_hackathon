@@ -67,7 +67,7 @@ export default async function Landing() {
             </div>
           </div>
           <footer className="mt-12 border-t border-navy-800 pt-4 text-xs text-slate-500">
-            Prototype for the cidb LMS Innovation Hackathon, National Construction Summit, Emperors Palace, 1-2 December 2026. Built by Team MHILE - Hilaire Ntibashima and Michael Sibanyoni (Tshwane University of Technology). Not a cidb production system; no real learner data.
+            Built by Team MHILE - Hilaire Ntibashima and Michael Sibanyoni (Tshwane University of Technology) for the cidb LMS Innovation Hackathon, 1-2 December 2026. <a href="/privacy" className="font-semibold text-slate-300 underline">Privacy notice</a>. This is not an official cidb production system.
           </footer>
         </div>
       </div>

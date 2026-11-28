@@ -30,27 +30,16 @@ export function preparePrismaSchema() {
   const postgres = usePostgres();
   const path = "prisma/schema.prisma";
   const schema = readFileSync(path, "utf8");
+  const eol = schema.includes("\r\n") ? "\r\n" : "\n";
   const generator = postgres
-    ? `generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "rhel-openssl-3.0.x"]
-}`
-    : `generator client {
-  provider = "prisma-client-js"
-}`;
+    ? `generator client {${eol}  provider      = "prisma-client-js"${eol}  binaryTargets = ["native", "rhel-openssl-3.0.x"]${eol}}${eol}`
+    : `generator client {${eol}  provider = "prisma-client-js"${eol}}${eol}`;
   const datasource = postgres
-    ? `datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
-}`
-    : `datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
-}`;
+    ? `datasource db {${eol}  provider  = "postgresql"${eol}  url       = env("DATABASE_URL")${eol}  directUrl = env("DIRECT_URL")${eol}}${eol}`
+    : `datasource db {${eol}  provider = "sqlite"${eol}  url      = env("DATABASE_URL")${eol}}${eol}`;
   const next = schema
-    .replace(/generator client \{[\s\S]*?\n\}\n/, `${generator}\n`)
-    .replace(/datasource db \{[\s\S]*?\n\}\n/, `${datasource}\n`);
+    .replace(/generator client \{[\s\S]*?\r?\n\}\r?\n/, generator)
+    .replace(/datasource db \{[\s\S]*?\r?\n\}\r?\n/, datasource);
   if (next === schema) return postgres;
   writeFileSync(path, next);
   console.log(`[prisma] datasource set to ${postgres ? "postgresql" : "sqlite"}`);

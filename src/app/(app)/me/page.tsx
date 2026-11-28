@@ -92,7 +92,7 @@ export default async function Me() {
 
       <Card title="Data we hold about you (POPIA)">
         <p className="text-sm text-slate-600">{counts[0]} logbook entries, {p.evidence} evidence files, {counts[1]} consent records and {counts[2]} audit events. Your ID number is never stored - only a one-way hash and a masked copy.</p>
-        <div className="mt-3 flex flex-wrap gap-2"><a className="btn-outline" href="/api/me">Download my data (JSON)</a><Link className="btn-outline" href="/consent">Manage sharing</Link></div>
+        <div className="mt-3 flex flex-wrap gap-2"><a className="btn-outline" href="/api/me">Download my data (JSON)</a><Link className="btn-outline" href="/consent">Manage sharing</Link><Link className="btn-outline" href="/privacy">Privacy notice</Link><ActionButton url="/api/me/deletion-request" className="btn-outline" confirm="Record a request to correct or delete your profile? The training record stays until an administrator confirms it." done="Your request is recorded.">Request deletion</ActionButton></div>
       </Card>
     </div>
   );

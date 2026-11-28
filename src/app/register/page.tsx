@@ -5,6 +5,9 @@ import { getSessionUser } from "@/lib/auth";
 import { RegisterWizard } from "@/components/RegisterWizard";
 import { DISCIPLINES, LEVELS, PROVINCES } from "@/lib/constants";
 import { Logo } from "@/components/Logo";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { readLocale } from "@/i18n/messages";
+import { cookies } from "next/headers";
 
 export const metadata: Metadata = { title: "Register" };
 export const dynamic = "force-dynamic";
@@ -14,12 +17,13 @@ export default async function RegisterPage() {
   const assisted = !!user && ["MENTOR", "CONTRACTOR", "ADMIN"].includes(user.role);
   const partners = await prisma.partner.findMany({ where: { type: { not: "CIDB" } }, orderBy: { type: "asc" } });
   const institutions = partners.filter((p) => p.type === "UNIVERSITY" || p.type === "TVET").map((p) => ({ id: p.id, name: p.name }));
+  const locale = readLocale((await cookies()).get("cidb_lang")?.value);
   return (
     <div className="min-h-dvh bg-slate-100">
       <header className="bg-navy-900 px-4 py-3">
-        <div className="mx-auto flex max-w-xl items-center justify-between">
-          <Link href={assisted ? "/" : "/"}><Logo /></Link>
-          {assisted && <Link href="/" className="text-sm font-semibold text-gold-400">Back to app</Link>}
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
+          <Link href="/"><Logo /></Link>
+          <LanguageSwitcher locale={locale} />
         </div>
       </header>
       <main className="mx-auto max-w-xl px-4 py-5">
@@ -31,6 +35,7 @@ export default async function RegisterPage() {
           disciplines={[...DISCIPLINES]}
           levels={[...LEVELS]}
           provinces={[...PROVINCES]}
+          locale={locale}
         />
       </main>
     </div>

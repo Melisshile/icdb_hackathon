@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { readSessionToken, SESSION_COOKIE } from "@/lib/session-token";
+import { sameOrigin } from "@/lib/rate-limit";
 
 const PUBLIC_EXACT = new Set([
   "/api/health",
@@ -26,6 +27,11 @@ function isPublicApi(pathname: string): boolean {
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (request.method !== "GET" && request.method !== "HEAD" && pathname.startsWith("/api/")) {
+    if (!sameOrigin(request.headers.get("origin"), request.headers.get("host"))) {
+      return NextResponse.json({ error: "This request came from another site." }, { status: 403 });
+    }
+  }
   if (isPublicApi(pathname)) return NextResponse.next();
   const session = readSessionToken(request.cookies.get(SESSION_COOKIE)?.value);
   if (!session) return NextResponse.json({ error: "Please sign in first." }, { status: 401 });

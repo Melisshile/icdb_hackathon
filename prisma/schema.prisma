@@ -174,6 +174,8 @@ model Placement {
   // One active method per person (Standard 3.2.3). Null after the placement ends.
   activeLearnerKey     String?   @unique
   createdAt            DateTime  @default(now())
+
+  @@index([projectId])
 }
 
 /// UoT WIL / professional-body / trade logbook template (LOG-2)
@@ -216,6 +218,9 @@ model LogbookEntry {
 
   evidence Evidence[]
   signOffs SignOff[]
+
+  @@index([learnerId, status])
+  @@index([mentorId, status])
 }
 
 model Evidence {
@@ -243,6 +248,8 @@ model SignOff {
   digest     String       @unique // SHA-256 over the entry + evidence hashes + decision
   verifyCode String       @unique
   createdAt  DateTime     @default(now())
+
+  @@index([entryId])
 }
 
 model Vacancy {
@@ -270,6 +277,8 @@ model Vacancy {
   createdAt          DateTime   @default(now())
 
   interests Interest[]
+
+  @@index([province, discipline, status])
 }
 
 model Interest {
@@ -300,6 +309,7 @@ model Consent {
   createdAt   DateTime  @default(now())
 
   @@unique([userId, partnerId])
+  @@index([userId, withdrawnAt])
 }
 
 /// Outbound integration log (INT-1): every call to the CBE BNL mock API
@@ -315,6 +325,8 @@ model IntegrationEvent {
   request    String
   response   String
   createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 /// The CBE BNL side of the mock: what the external system currently holds
@@ -346,6 +358,8 @@ model Notification {
   link      String?
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
+
+  @@index([userId, read])
 }
 
 /// One-time codes for phone/email self-registration (demo: code shown on screen)
@@ -357,6 +371,8 @@ model OtpChallenge {
   expiresAt DateTime
   used      Boolean  @default(false)
   createdAt DateTime @default(now())
+
+  @@index([contact, createdAt])
 }
 
 /// Tamper-evident audit trail (SEC-2): each row hashes the previous row
@@ -372,6 +388,8 @@ model AuditLog {
   prevHash   String
   hash       String
   createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
 }
 
 /// Single-row counter. Incrementing it inside the audit transaction stops two writes sharing a seq.
