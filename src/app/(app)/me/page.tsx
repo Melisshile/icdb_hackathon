@@ -6,7 +6,8 @@ import { Card, PageHeader, Badge } from "@/components/ui";
 import { ActionButton } from "@/components/ActionButton";
 import { EvaluationView } from "@/components/EvaluationView";
 import { fmtDate, fmtDateTime, hours } from "@/lib/format";
-import { LEARNER_TYPE_LABEL, type LearnerType, NOTIONAL_COST } from "@/lib/constants";
+import { LEARNER_TYPE_LABEL, type LearnerType, NOTIONAL_COST, PROVINCES } from "@/lib/constants";
+import { CorrectDetails } from "@/components/CorrectDetails";
 import { FileDown, FileJson, QrCode } from "lucide-react";
 
 export default async function Me() {
@@ -90,9 +91,14 @@ export default async function Me() {
         </dl>
       </Card>
 
+      <Card title="Correct my record">
+        <p className="mb-3 text-sm text-slate-600">A correction is saved on this page. It does not wait for an administrator.</p>
+        <CorrectDetails firstName={u.firstName ?? ""} surname={u.surname ?? ""} province={u.province ?? "Gauteng"} municipality={u.municipality ?? ""} gender={u.gender ?? ""} provinces={[...PROVINCES]} />
+      </Card>
+
       <Card title="Data we hold about you (POPIA)">
-        <p className="text-sm text-slate-600">{counts[0]} logbook entries, {p.evidence} evidence files, {counts[1]} consent records and {counts[2]} audit events. Your ID number is never stored - only a one-way hash and a masked copy.</p>
-        <div className="mt-3 flex flex-wrap gap-2"><a className="btn-outline" href="/api/me">Download my data (JSON)</a><Link className="btn-outline" href="/consent">Manage sharing</Link><Link className="btn-outline" href="/privacy">Privacy notice</Link><ActionButton url="/api/me/deletion-request" className="btn-outline" confirm="Record a request to correct or delete your profile? The training record stays until an administrator confirms it." done="Your request is recorded.">Request deletion</ActionButton></div>
+        <p className="text-sm text-slate-600">{counts[0]} logbook entries, {p.evidence} evidence files, {counts[1]} consent records and {counts[2]} audit events. Your ID number is never stored - only a one-way hash and a masked copy. Erasure removes your name, contact details, ID code and uploaded files, and signs you out. Verified hours stay against the learner number so a contract count is not rewritten.</p>
+        <div className="mt-3 flex flex-wrap gap-2"><a className="btn-outline" href="/api/me">Download my data (JSON)</a><Link className="btn-outline" href="/consent">Manage sharing</Link><Link className="btn-outline" href="/privacy">Privacy notice</Link><ActionButton url="/api/me/deletion-request" className="btn-outline" confirm="Erase your name, contact details, ID code and uploaded files, and sign you out? Verified hours stay on the learner number." done="Your identity has been erased." redirect="/">Erase my identity</ActionButton></div>
       </Card>
     </div>
   );

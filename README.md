@@ -5,7 +5,7 @@ Hilaire Ntibashima & Michael Sibanyoni
 
 A mobile-first Learner Management System for the Construction Industry Development Board (cidb). It registers learners, students and candidates, digitises the logbook and mentor sign-off, matches learners to vacancies and tracks BUILD Skills Standard compliance (the CSDG and Forms A2–A5). It also pushes consented, verified summaries to a mock CBE Built Environment National Logbook (BNL).
 
-Everything runs **offline on one laptop**: Next.js + SQLite. There are no cloud services, and all people, IDs and companies are **sample data**.
+The laptop copy uses Next.js and SQLite, and the sample people are fictional. The hosted copy uses Postgres. A person who registers is not one of the sample accounts.
 
 ---
 
@@ -14,7 +14,7 @@ Everything runs **offline on one laptop**: Next.js + SQLite. There are no cloud 
 You need **Node.js 20.9 or newer** (tested on Node 24 and 26) and npm. These are `cmd.exe` commands. The same `npm` lines work in PowerShell.
 
 ```bat
-cd C:\Users\HileKp\Downloads\dev\icdb_hackathon
+cd path\to\icdb_hackathon
 npm install
 npm run setup
 npm run dev

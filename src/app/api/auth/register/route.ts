@@ -9,11 +9,12 @@ import { setConsent } from "@/lib/consent";
 import { withLearnerNumber } from "@/lib/learner-number";
 import { registrationMentorId } from "@/lib/guards";
 import { ageBandFor, checkSaId, hashId, maskId } from "@/lib/said";
+import { crossBorderConsentRequired } from "@/lib/residency";
 import { notify } from "@/lib/notify";
 
 type Body = {
   contact?: string; code?: string; learnerType?: string; firstName?: string; surname?: string; discipline?: string; level?: string; province?: string;
-  municipality?: string; institutionId?: string; gender?: string; idNumber?: string; consents?: Record<string, boolean>; startedAt?: number; mentorId?: string; guardianConsent?: boolean;
+  municipality?: string; institutionId?: string; gender?: string; idNumber?: string; consents?: Record<string, boolean>; startedAt?: number; mentorId?: string; guardianConsent?: boolean; crossBorderConsent?: boolean;
 };
 
 function templateFor(type: string, discipline: string): string | null {
@@ -46,6 +47,7 @@ export const POST = handle(async (req: Request) => {
   if (!(DISCIPLINES as readonly string[]).includes(discipline)) throw new ApiError(422, "Choose a discipline from the list.");
   if (!(LEVELS as readonly string[]).includes(level)) throw new ApiError(422, "Choose a level from the list.");
   if (!(PROVINCES as readonly string[]).includes(province)) throw new ApiError(422, "Choose a province from the list.");
+  if (crossBorderConsentRequired() && b.crossBorderConsent !== true) throw new ApiError(422, "Confirm that this record may be stored in the United States until the database is hosted in South Africa.");
 
   const exists = await prisma.user.findFirst({ where: c.kind === "email" ? { email: c.value } : { phone: c.value } });
   if (exists) throw new ApiError(409, "This phone or email is already registered. Please sign in.");
@@ -109,6 +111,9 @@ export const POST = handle(async (req: Request) => {
     },
   }));
   await audit(prisma, { actorId: assisted ? actor!.id : user.id, action: "LEARNER_REGISTERED", entityType: "User", entityId: user.id, detail: { learnerNumber: user.learnerNumber, via: user.registeredVia, eligibility } });
+  if (crossBorderConsentRequired()) {
+    await audit(prisma, { actorId: assisted ? actor!.id : user.id, action: "CROSS_BORDER_CONSENT", entityType: "User", entityId: user.id, detail: { basis: "POPIA s72(1)(b)", region: "US" } });
+  }
 
   // REG-4: give or decline each named partner
   const partners = await prisma.partner.findMany({ where: { type: { not: "CIDB" } } });

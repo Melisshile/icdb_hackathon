@@ -49,7 +49,7 @@ export default async function Verify({ params }: { params: Promise<{ code: strin
             <p className="mt-3 text-xs text-slate-500">Compare the SHA-256 above with the file you received to confirm it was not altered.</p>
           </div>
         )}
-        <p className="mt-4 text-center text-xs text-slate-500">Sample data - cidb LMS prototype by Team MHILE (TUT).</p>
+        <p className="mt-4 text-center text-xs text-slate-500">cidb LMS by Team MHILE, Tshwane University of Technology. This is not an official cidb production system.</p>
       </main>
     </div>
   );

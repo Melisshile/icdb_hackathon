@@ -52,6 +52,7 @@ type Copy = {
   whoSees: string;
   consentHelp: string;
   privacy: string;
+  crossBorder: string;
   createProfile: string;
   creating: string;
   welcome: string;
@@ -132,6 +133,7 @@ const en: Copy = {
   whoSees: "Who may see your record?",
   consentHelp: "Everything is off until you switch it on. You can change or withdraw this later. Each choice gets a receipt.",
   privacy: "Read the privacy notice",
+  crossBorder: "I agree that this record may be stored in the United States until the database is hosted in South Africa.",
   createProfile: "Create my profile",
   creating: "Creating...",
   welcome: "Welcome to the cidb LMS",
@@ -213,6 +215,7 @@ const zu: Copy = {
   whoSees: "Ubani ongabona irekhodi lakho?",
   consentHelp: "Konke kuvaliwe uze ukuvule. Ungakushintsha noma uhoxise kamuva. Ukukhetha ngakunye kuthola irisidi.",
   privacy: "Funda isaziso sobumfihlo",
+  crossBorder: "Ngiyavuma ukuthi le rekhodi ingagcinwa e-United States kuze kube yilapho i-database isingathwa eNingizimu Afrika.",
   createProfile: "Dala iphrofayela yami",
   creating: "Iyadalwa...",
   welcome: "Siyakwamukela ku-cidb LMS",
@@ -294,6 +297,7 @@ const af: Copy = {
   whoSees: "Wie mag jou rekord sien?",
   consentHelp: "Alles is af totdat jy dit aansit. Jy kan dit later verander of terugtrek. Elke keuse kry 'n kwitansie.",
   privacy: "Lees die privaatheidskennisgewing",
+  crossBorder: "Ek stem in dat hierdie rekord in die Verenigde State gehou mag word totdat die databasis in Suid-Afrika gehuisves word.",
   createProfile: "Skep my profiel",
   creating: "Skep...",
   welcome: "Welkom by die cidb LMS",

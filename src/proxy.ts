@@ -32,6 +32,7 @@ export function proxy(request: NextRequest) {
       return NextResponse.json({ error: "This request came from another site." }, { status: 403 });
     }
   }
+  if (pathname === "/api/cron/outbox") return NextResponse.next();
   if (isPublicApi(pathname)) return NextResponse.next();
   const session = readSessionToken(request.cookies.get(SESSION_COOKIE)?.value);
   if (!session) return NextResponse.json({ error: "Please sign in first." }, { status: 401 });

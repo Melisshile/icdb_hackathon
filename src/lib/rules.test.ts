@@ -20,6 +20,13 @@ import { signOffDigest } from "./signoff";
 import { allowRate, resetRateLimit, sameOrigin } from "./rate-limit";
 import { placementBlock } from "./logbook-access";
 import { copyFor } from "../i18n/messages";
+import { crossBorderConsentRequired } from "./residency";
+import { correctPerson } from "./correction";
+import { erasePerson } from "./erasure";
+import { evidenceSource, putObject, signedGetUrl } from "./object-storage";
+import { prisma } from "./db";
+import { drainOutbox } from "./outbox";
+import { bnlDelete } from "./bnl-mock";
 
 const now = new Date("2026-12-31T00:00:00.000Z");
 const start = new Date("2020-01-01T00:00:00.000Z");
@@ -284,4 +291,110 @@ test("registration, logbook and consent have isiZulu and Afrikaans", () => {
   assert.notEqual(copyFor("zu").passport, copyFor("en").passport);
   assert.notEqual(copyFor("af").newEntry, copyFor("en").newEntry);
   assert.notEqual(copyFor("zu").consentTitle, copyFor("en").consentTitle);
+  assert.notEqual(copyFor("zu").crossBorder, copyFor("en").crossBorder);
+  assert.notEqual(copyFor("af").crossBorder, copyFor("en").crossBorder);
+});
+
+test("a failed BNL push stays queued and the next try sends it", async () => {
+  const learnerNumber = "LMS-2026-00991";
+  const payload = {
+    schema: "cidb-lms.bnl.learner.v1",
+    learnerNumber,
+    consentReceipt: "CR-test",
+    category: "learner",
+    discipline: null,
+    professionalBody: null,
+    qualificationLevel: null,
+    province: null,
+    logbook: { templateCode: null, verifiedHours: 1, verifiedEntries: 1, lastVerifiedOn: null },
+    signOffDigests: [],
+    sentAt: new Date().toISOString(),
+  };
+  const row = await prisma.outboxMessage.create({
+    data: { system: "CBE_BNL", operation: "UPSERT_LEARNER", payload: JSON.stringify({ method: "POST", learnerNumber, payload }), status: "PENDING", nextAttemptAt: new Date(0) },
+  });
+  try {
+    process.env.BNL_FAIL_NEXT = "1";
+    const first = await drainOutbox(10, row.id);
+    const waiting = await prisma.outboxMessage.findUnique({ where: { id: row.id } });
+    assert.equal(first.sent, 0);
+    assert.equal(waiting?.status, "PENDING");
+    assert.equal(waiting?.lastStatus, 500);
+    await prisma.outboxMessage.update({ where: { id: row.id }, data: { nextAttemptAt: new Date(0) } });
+    const second = await drainOutbox(10, row.id);
+    const done = await prisma.outboxMessage.findUnique({ where: { id: row.id } });
+    assert.equal(second.sent, 1);
+    assert.equal(done?.status, "SENT");
+  } finally {
+    delete process.env.BNL_FAIL_NEXT;
+    await bnlDelete(learnerNumber, null, { trusted: true });
+    await prisma.outboxMessage.delete({ where: { id: row.id } }).catch(() => undefined);
+  }
+});
+
+test("a record outside South Africa needs the person's consent", () => {
+  const region = process.env.DATA_REGION;
+  delete process.env.DATA_REGION;
+  assert.equal(crossBorderConsentRequired(), true);
+  process.env.DATA_REGION = "af-south-1";
+  assert.equal(crossBorderConsentRequired(), false);
+  if (region === undefined) delete process.env.DATA_REGION;
+  else process.env.DATA_REGION = region;
+});
+
+test("a configured bucket keeps the file out of the database and the link expires in 60 seconds", async () => {
+  const saved = {
+    bucket: process.env.STORAGE_BUCKET,
+    region: process.env.STORAGE_REGION,
+    endpoint: process.env.STORAGE_ENDPOINT,
+    key: process.env.STORAGE_ACCESS_KEY_ID,
+    secret: process.env.STORAGE_SECRET_ACCESS_KEY,
+  };
+  process.env.STORAGE_BUCKET = "evidence";
+  process.env.STORAGE_REGION = "af-south-1";
+  process.env.STORAGE_ENDPOINT = "https://storage.example";
+  process.env.STORAGE_ACCESS_KEY_ID = "AKIATEST";
+  process.env.STORAGE_SECRET_ACCESS_KEY = "secret";
+  try {
+    const url = signedGetUrl("object/file.txt", 60, new Date("2026-11-29T07:00:00.000Z"));
+    assert.match(url, /X-Amz-Expires=60/);
+    assert.match(url, /X-Amz-Signature=[0-9a-f]{64}/);
+    assert.equal(url.includes("storage.example"), true);
+    assert.equal(evidenceSource({ bytes: null, storedName: "object/file.txt" }), "object");
+    assert.equal(evidenceSource({ bytes: Buffer.from("a"), storedName: "object/file.txt" }), "bytes");
+    let method = "";
+    await putObject("object/file.txt", Buffer.from("hello"), "text/plain", async (_input, init) => {
+      method = init?.method ?? "";
+      return new Response(null, { status: 200 });
+    });
+    assert.equal(method, "PUT");
+    await assert.rejects(
+      () => putObject("object/file.txt", Buffer.from("hello"), "text/plain", async () => new Response("no", { status: 500 })),
+      (err: unknown) => err instanceof Error && err.message === "storage_rejected" && !err.message.includes("storage.example"),
+    );
+  } finally {
+    for (const [name, value] of Object.entries({ STORAGE_BUCKET: saved.bucket, STORAGE_REGION: saved.region, STORAGE_ENDPOINT: saved.endpoint, STORAGE_ACCESS_KEY_ID: saved.key, STORAGE_SECRET_ACCESS_KEY: saved.secret })) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
+});
+
+test("a correction is saved and erasure removes the identity", async () => {
+  const email = `erase-${Date.now()}@learner.demo`;
+  const user = await prisma.user.create({
+    data: { role: "LEARNER", name: "Erase Test", firstName: "Erase", surname: "Test", email, province: "Gauteng", demoPersona: true },
+  });
+  const corrected = await correctPerson(user.id, { firstName: "Fixed", surname: "Person", province: "Limpopo", municipality: "Polokwane", gender: "Female" });
+  assert.deepEqual([...corrected.changed].sort(), ["firstName", "gender", "municipality", "province", "surname"]);
+  const named = await prisma.user.findUnique({ where: { id: user.id } });
+  assert.equal(named?.name, "Fixed P.");
+  assert.equal(named?.province, "Limpopo");
+  await erasePerson(user.id);
+  const gone = await prisma.user.findUnique({ where: { id: user.id } });
+  assert.equal(gone?.name, "Erased learner");
+  assert.equal(gone?.email, null);
+  assert.equal(gone?.firstName, null);
+  assert.equal(gone?.idNumberHash, null);
+  assert.ok(gone?.erasedAt);
 });

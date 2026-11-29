@@ -5,6 +5,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "./db";
 import { ROLE_HOME, type Role } from "./constants";
 import { cookieValue, readSessionToken, SESSION_COOKIE } from "./session-token";
+import { ApiError } from "./api-error";
+
+export { ApiError };
 
 export {
   SESSION_COOKIE,
@@ -35,7 +38,7 @@ export async function getSessionUser(req?: Request) {
     where: { id: session.userId },
     include: { partner: true, contractor: true, template: true, mentor: true, institution: true, professionalBody: true },
   });
-  if (!user || user.sessionEpoch !== session.epoch) return null;
+  if (!user || user.sessionEpoch !== session.epoch || user.erasedAt) return null;
   return user;
 }
 
@@ -47,12 +50,6 @@ export async function requireUser(roles?: Role[]): Promise<SessionUser> {
   if (!user) redirect("/");
   if (roles && !roles.includes(user.role as Role)) redirect(ROLE_HOME[user.role as Role] ?? "/");
   return user;
-}
-
-export class ApiError extends Error {
-  constructor(public status: number, message: string) {
-    super(message);
-  }
 }
 
 /** For route handlers: throws ApiError(401/403) that `handle` converts to JSON. */

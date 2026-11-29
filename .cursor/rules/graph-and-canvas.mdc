@@ -1,0 +1,10 @@
+---
+description: Keep the code graph and the production-review canvas current
+alwaysApply: true
+---
+
+# Graph and canvas
+
+- A local code graph lives in `graphify-out/` (gitignored). Before a broad search, read `graphify-out/GRAPH_REPORT.md` and use `python -m graphify query "<question>"` to trace callers.
+- After a change that adds or rewires modules, refresh the graph with `python -m graphify update .` from the repo root. Do not commit `graphify-out/` unless asked.
+- After readiness, demo, or real-user work, update `production-review.canvas.tsx` in the workspace canvases folder so it matches the repository and the last live check. Do not leave claims that the code has already fixed.

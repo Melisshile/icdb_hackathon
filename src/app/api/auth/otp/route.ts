@@ -30,6 +30,9 @@ async function deliverOtp(kind: "phone" | "email", to: string, code: string): Pr
     try {
       const sent = await sendOtp({ to, kind, code });
       const channel = sent.channel;
+      await prisma.integrationEvent.create({
+        data: { system: "OTP", operation: "SEND", status: "ACCEPTED", reference: sent.reference, httpStatus: 200, request: "{}", response: JSON.stringify({ channel }) },
+      }).catch(() => undefined);
       return {
         show: allow,
         message: allow ? `Code sent by ${channel}. This demo contact also shows it here.` : `Code sent by ${channel}`,

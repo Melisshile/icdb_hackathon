@@ -1,17 +1,13 @@
-import { prisma } from "@/lib/db";
-import { apiUser, handle } from "@/lib/auth";
-import { audit } from "@/lib/audit";
-import { ok } from "@/lib/http";
+import { NextResponse } from "next/server";
+import { SESSION_COOKIE, apiUser, handle, sessionCookieOptions } from "@/lib/auth";
+import { erasePerson } from "@/lib/erasure";
 
-/** Records a POPIA deletion or correction request. It does not erase the training record by itself. */
-export const POST = handle(async () => {
-  const u = await apiUser();
-  await audit(prisma, {
-    actorId: u.id,
-    action: "DELETION_REQUESTED",
-    entityType: "User",
-    entityId: u.id,
-    detail: { note: "The person asked for deletion or correction. The row is kept until an administrator acts." },
-  });
-  return ok({ received: true, message: "Your request is recorded. An administrator must confirm it before any record is removed." });
+/** Erases the signed-in learner's identity and ends the session. */
+export const POST = handle(async (req: Request) => {
+  const user = await apiUser(["LEARNER"], req);
+  await erasePerson(user.id);
+  const res = NextResponse.json({ ok: true, message: "Your name, contact details, ID code and uploaded files have been removed. Verified hours stay on the learner number." });
+  res.cookies.set(SESSION_COOKIE, "", { ...sessionCookieOptions, maxAge: 0 });
+  res.headers.set("Clear-Site-Data", '"cache"');
+  return res;
 });

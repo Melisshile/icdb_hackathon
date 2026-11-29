@@ -47,6 +47,7 @@ model User {
   ageBand                String? // YOUTH (18-35) | ADULT | DECLINED
   registeredVia          String   @default("SELF") // SELF | ASSISTED | SEED
   demoPersona            Boolean  @default(false) // sample account used by /demo; real registrations stay false
+  erasedAt               DateTime? // set when the person asks for erasure; identity fields are cleared at the same time
   sessionEpoch           Int      @default(0) // bumped on sign-out so older cookies stop working
   eligibilityStatus      String   @default("PENDING") // PENDING | VERIFIED (sample check only)
   title                  String? // PersonUpload "Title" (Mr, Ms, Dr...) or mentor post-nominal
@@ -426,6 +427,23 @@ model ImportBatch {
   skipped      Int
   errors       String // JSON [{ row, message }]
   createdAt    DateTime @default(now())
+}
+
+/// A partner call that did not succeed. The cron route sends it again.
+model OutboxMessage {
+  id            String   @id @default(cuid())
+  system        String
+  operation     String
+  payload       String
+  status        String   @default("PENDING") // PENDING | SENT | FAILED
+  attempts      Int      @default(0)
+  lastStatus    Int?
+  lastError     String?
+  nextAttemptAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status, nextAttemptAt])
 }
 
 /// Forms A2 / A3 / A5 generated and submitted to the Employer's Representative

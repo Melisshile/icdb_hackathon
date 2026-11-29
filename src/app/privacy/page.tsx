@@ -28,11 +28,12 @@ export default function PrivacyPage() {
         </section>
         <section className="card space-y-2 p-4 text-sm text-slate-700">
           <h2 className="font-bold text-navy-900">Where it is kept</h2>
-          <p>The database is hosted by the project&apos;s Vercel and Prisma account. Until that database is in South Africa, or a cross-border agreement is in place, do not load a real cohort onto this site. The hackathon sample people are fictional.</p>
+          <p>The database is hosted in the United States on the project&apos;s Vercel and Prisma account. A new registration is stored there only after you agree. That agreement is the cross-border basis under POPIA section 72(1)(b), and it is written to the audit trail. The aim is still to move the database to South Africa. Set DATA_REGION to af-south-1 once that move is done. The hackathon sample people are fictional. This is not an official cidb production system.</p>
+          <p>A photo or document stays in the database until a private storage bucket is configured. After that, new files are stored in the bucket and the database keeps only a check code and the file key.</p>
         </section>
         <section className="card space-y-2 p-4 text-sm text-slate-700">
           <h2 className="font-bold text-navy-900">Your choices</h2>
-          <p>You can download your profile from My profile. To ask for a correction or deletion, sign in and use Request deletion on that page. The request is written to the audit trail. It does not erase the row by itself, because training records may have to be kept for the BUILD programme.</p>
+          <p>You can download your profile from My profile. Correct my record saves a change immediately. Erase my identity removes your name, contact details, ID code and uploaded files, withdraws sharing, and signs you out. Verified hours stay against the learner number so a contract&apos;s count is not rewritten. The erasure is written to the audit trail without your name.</p>
           <p>A complaint can go to the Information Regulator (inforeg@justice.gov.za). For this hackathon build, write to the team leader, Hilaire Ntibashima, through the Tshwane University of Technology.</p>
         </section>
         <p className="text-sm">

@@ -6,8 +6,8 @@ import { ok } from "@/lib/http";
 export async function GET() {
   try {
     await prisma.$queryRaw`SELECT 1`;
-    return ok({ status: "ok", app: "cidb LMS prototype (Team MHILE)", db: "connected", time: new Date().toISOString() });
+    return ok({ status: "ok", app: "cidb LMS (Team MHILE)", db: "connected", time: new Date().toISOString() });
   } catch {
-    return NextResponse.json({ status: "error", app: "cidb LMS prototype (Team MHILE)", db: "unavailable" }, { status: 503 });
+    return NextResponse.json({ status: "error", app: "cidb LMS (Team MHILE)", db: "unavailable" }, { status: 503 });
   }
 }

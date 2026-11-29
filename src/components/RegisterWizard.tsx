@@ -4,7 +4,7 @@ import { HardHat, GraduationCap, Award, ShieldCheck, Check } from "lucide-react"
 import { copyFor, type Locale } from "@/i18n/messages";
 
 type Partner = { id: string; name: string; type: string; sharedData: string; code: string };
-type Props = { assisted: boolean; actorName: string | null; partners: Partner[]; institutions: { id: string; name: string }[]; disciplines: string[]; levels: string[]; provinces: string[]; locale?: Locale };
+type Props = { assisted: boolean; actorName: string | null; partners: Partner[]; institutions: { id: string; name: string }[]; disciplines: string[]; levels: string[]; provinces: string[]; locale?: Locale; crossBorder?: boolean };
 
 const TYPES = [
   { v: "LEARNER", t: "Learner", d: "Apprentice, artisan or occupational learner (trade, QCTO, skills programme)", Icon: HardHat },
@@ -23,6 +23,7 @@ export function RegisterWizard(p: Props) {
   const [otp, setOtp] = useState<{ demoCode?: string; message: string } | null>(null);
   const [f, setF] = useState({ firstName: "", surname: "", discipline: "", level: "", province: "", municipality: "", institutionId: "", gender: "", idNumber: "", guardianConsent: false });
   const [consents, setConsents] = useState<Record<string, boolean>>({});
+  const [crossBorderConsent, setCrossBorderConsent] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ learnerNumber: string; home: string } | null>(null);
@@ -54,8 +55,9 @@ export function RegisterWizard(p: Props) {
 
   async function submit() {
     setErr(null);
+    if (p.crossBorder && !crossBorderConsent) return setErr(c.crossBorder);
     setBusy(true);
-    const res = await fetch("/api/auth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contact, code, learnerType: type, ...f, consents, startedAt }) });
+    const res = await fetch("/api/auth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contact, code, learnerType: type, ...f, consents, startedAt, crossBorderConsent }) });
     const d = await res.json();
     setBusy(false);
     if (!res.ok) return setErr(d.error);
@@ -182,7 +184,13 @@ export function RegisterWizard(p: Props) {
                 </li>
               ))}
             </ul>
-            <p className="text-xs text-slate-500">Responsible party: cidb. Purpose: learner registration, BUILD Standard reporting and, if you allow it, sharing with the partners above. Sample data only.</p>
+            <p className="text-xs text-slate-500">Responsible party for a future production system: cidb. Purpose: learner registration, BUILD Standard reporting and, if you allow it, sharing with the partners above.</p>
+            {p.crossBorder && (
+              <label className="flex items-start gap-2 text-sm text-slate-700">
+                <input type="checkbox" checked={crossBorderConsent} onChange={(e) => setCrossBorderConsent(e.target.checked)} />
+                {c.crossBorder}
+              </label>
+            )}
             {err && <p className="text-sm font-semibold text-red-700" role="alert">{err}</p>}
             <div className="flex gap-2">
               <button className="btn-outline" onClick={() => setStep(2)}>{c.back}</button>

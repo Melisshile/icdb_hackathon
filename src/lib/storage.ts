@@ -2,12 +2,14 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { objectStorageConfigured, putObject } from "./object-storage";
 import { sniffMime } from "./upload-type";
 
 /**
- * Evidence bytes are stored on the evidence row. A local copy is also written
- * under storage/uploads when this is not running on Vercel. The route checks
- * the bytes, not the browser's MIME type, and does not accept SVG.
+ * When STORAGE_BUCKET and its key are set, the file goes to that private bucket
+ * and the database keeps only the hash and the object key. Otherwise the bytes
+ * stay on the evidence row so a laptop or an unconfigured host can still open them.
+ * The route checks the bytes, not the browser's MIME type, and does not accept SVG.
  */
 export const UPLOAD_DIR = join(process.cwd(), "storage", "uploads");
 
@@ -29,12 +31,21 @@ export async function saveUpload(file: File) {
   if (!mime || !ext) throw new Error("Only photos (JPG, PNG, WEBP), PDF or plain text can be uploaded.");
   const sha256 = createHash("sha256").update(buf).digest("hex");
   const storedName = `${Date.now()}-${randomBytes(6).toString("hex")}${ext}`;
-  // Vercel functions have no durable disk. The bytes column is what production reads.
+  const fileName = file.name.slice(0, 120);
+  if (objectStorageConfigured()) {
+    try {
+      await putObject(`object/${storedName}`, buf, mime);
+    } catch {
+      throw new Error("The file could not be stored. Try again shortly.");
+    }
+    return { storedName: `object/${storedName}`, sha256, size: buf.length, mimeType: mime, fileName, bytes: null };
+  }
+  // Vercel functions have no durable disk. The bytes column is what an unconfigured host reads.
   if (process.env.VERCEL !== "1") {
     await mkdir(UPLOAD_DIR, { recursive: true });
     await writeFile(join(UPLOAD_DIR, storedName), buf);
   }
-  return { storedName, sha256, size: buf.length, mimeType: mime, fileName: file.name.slice(0, 120), bytes: buf };
+  return { storedName, sha256, size: buf.length, mimeType: mime, fileName, bytes: buf };
 }
 
 export async function readUpload(storedName: string) {

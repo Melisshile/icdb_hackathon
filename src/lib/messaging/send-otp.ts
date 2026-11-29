@@ -14,7 +14,7 @@ function smtpReady(): boolean {
   return Boolean(process.env.EMAIL_PROVIDER && process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 }
 
-async function sendTwilio(input: Input) {
+async function sendTwilio(input: Input): Promise<string | null> {
   const sid = process.env.TWILIO_ACCOUNT_SID ?? "";
   const token = process.env.TWILIO_AUTH_TOKEN ?? "";
   const from = process.env.TWILIO_PHONE_NUMBER ?? "";
@@ -38,6 +38,9 @@ async function sendTwilio(input: Input) {
     throw new OtpDeliveryError(503);
   }
   if (!res.ok) throw new OtpDeliveryError(res.status);
+  const payload = (await res.json().catch(() => null)) as { sid?: unknown } | null;
+  const messageSid = payload && typeof payload.sid === "string" ? payload.sid : "";
+  return /^SM[0-9a-f]{32}$/i.test(messageSid) ? messageSid : null;
 }
 
 async function sendSmtp(input: Input) {
@@ -79,18 +82,17 @@ async function sendWebhook(input: Input) {
 }
 
 /** Send a one-time code. Throws OtpDeliveryError with an HTTP status and no contact or code in the message. */
-export async function sendOtp(input: Input): Promise<{ channel: "SMS" | "email" }> {
+export async function sendOtp(input: Input): Promise<{ channel: "SMS" | "email"; reference: string | null }> {
   if (input.kind === "phone" && twilioReady()) {
-    await sendTwilio(input);
-    return { channel: "SMS" };
+    return { channel: "SMS", reference: await sendTwilio(input) };
   }
   if (input.kind === "email" && smtpReady()) {
     await sendSmtp(input);
-    return { channel: "email" };
+    return { channel: "email", reference: null };
   }
   if (process.env.OTP_WEBHOOK_URL) {
     await sendWebhook(input);
-    return { channel: input.kind === "phone" ? "SMS" : "email" };
+    return { channel: input.kind === "phone" ? "SMS" : "email", reference: null };
   }
   throw new OtpDeliveryError(503);
 }

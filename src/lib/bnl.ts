@@ -1,28 +1,9 @@
 import { prisma } from "./db";
 import { audit } from "./audit";
 import { BNL_PARTNER_ID } from "./constants";
-import { bnlApiKey, bnlDelete, bnlUpsert, type BnlLearnerPayload, type BnlResult } from "./bnl-mock";
-
-async function callBnl(method: "POST" | "DELETE", learnerNumber: string, payload?: BnlLearnerPayload): Promise<BnlResult> {
-  const base = process.env.BNL_API_URL;
-  if (base) {
-    // External mock / sandbox supplied by cidb
-    const url = method === "POST" ? `${base.replace(/\/$/, "")}/learners` : `${base.replace(/\/$/, "")}/learners/${learnerNumber}`;
-    try {
-      const res = await fetch(url, {
-        method,
-        headers: { "content-type": "application/json", "x-api-key": bnlApiKey() },
-        body: payload ? JSON.stringify(payload) : undefined,
-        signal: AbortSignal.timeout(8000),
-      });
-      return { status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, unknown> };
-    } catch (e) {
-      return { status: 503, body: { error: "bnl_unreachable", message: String(e) } };
-    }
-  }
-  // Built-in mock (offline-friendly for the venue)
-  return method === "POST" ? bnlUpsert(payload!, bnlApiKey(), { trusted: true }) : bnlDelete(learnerNumber, bnlApiKey(), { trusted: true });
-}
+import type { BnlLearnerPayload } from "./bnl-mock";
+import { deliverBnl, shouldQueue } from "./integrations/bnl";
+import { enqueueBnl } from "./outbox";
 
 export async function buildBnlPayload(userId: string): Promise<BnlLearnerPayload | null> {
   const u = await prisma.user.findUnique({
@@ -68,7 +49,9 @@ export async function syncLearnerToBnl(userId: string, actorId: string | null) {
     });
     return { ok: false, event: ev };
   }
-  const res = await callBnl("POST", payload.learnerNumber, payload);
+  const call = { method: "POST" as const, learnerNumber: payload.learnerNumber, payload };
+  const res = await deliverBnl(call);
+  if (shouldQueue(res.status)) await enqueueBnl("UPSERT_LEARNER", call);
   const ok = res.status >= 200 && res.status < 300;
   const ev = await prisma.integrationEvent.create({
     data: {
@@ -90,7 +73,9 @@ export async function syncLearnerToBnl(userId: string, actorId: string | null) {
 export async function withdrawLearnerFromBnl(userId: string, actorId: string | null) {
   const u = await prisma.user.findUnique({ where: { id: userId } });
   if (!u?.learnerNumber) return { ok: false };
-  const res = await callBnl("DELETE", u.learnerNumber);
+  const call = { method: "DELETE" as const, learnerNumber: u.learnerNumber };
+  const res = await deliverBnl(call);
+  if (shouldQueue(res.status)) await enqueueBnl("WITHDRAW_LEARNER", call);
   const ok = res.status === 200 || res.status === 404;
   const ev = await prisma.integrationEvent.create({
     data: { userId, system: "CBE_BNL", operation: "WITHDRAW_LEARNER", status: ok ? "ACCEPTED" : "FAILED", reference: (res.body.reference as string) ?? null, httpStatus: res.status, request: JSON.stringify({ learnerNumber: u.learnerNumber }), response: JSON.stringify(res.body) },

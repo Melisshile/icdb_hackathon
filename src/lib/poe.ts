@@ -93,7 +93,7 @@ export async function generatePoe(learnerId: string, actorId: string, baseUrl: s
 async function renderPdf(l: PoeData, prog: ReturnType<typeof progressFrom>, json: ReturnType<typeof poeJson>, verifyCode: string, baseUrl: string) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Portfolio of Evidence - ${l.learnerNumber}`);
-  pdf.setAuthor("cidb LMS prototype (Team MHILE)");
+  pdf.setAuthor("cidb LMS (Team MHILE)");
   pdf.setSubject("Verified digital logbook and Portfolio of Evidence");
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -112,7 +112,7 @@ async function renderPdf(l: PoeData, prog: ReturnType<typeof progressFrom>, json
   };
   const footer = () => {
     page.drawText(t(`cidb LMS - Portfolio of Evidence ${l.learnerNumber} - verify at ${baseUrl}/verify/${verifyCode}`), { x: M, y: 22, size: 7, font, color: grey });
-    page.drawText("Anonymised sample data - hackathon prototype", { x: W - M - 150, y: 22, size: 7, font, color: grey });
+    page.drawText(l.demoPersona ? "Sample person" : "Team MHILE", { x: W - M - 70, y: 22, size: 7, font, color: grey });
   };
   const ensure = (h: number) => {
     if (y - h < 50) newPage();

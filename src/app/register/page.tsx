@@ -7,6 +7,7 @@ import { DISCIPLINES, LEVELS, PROVINCES } from "@/lib/constants";
 import { Logo } from "@/components/Logo";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { readLocale } from "@/i18n/messages";
+import { crossBorderConsentRequired } from "@/lib/residency";
 import { cookies } from "next/headers";
 
 export const metadata: Metadata = { title: "Register" };
@@ -36,6 +37,7 @@ export default async function RegisterPage() {
           levels={[...LEVELS]}
           provinces={[...PROVINCES]}
           locale={locale}
+          crossBorder={crossBorderConsentRequired()}
         />
       </main>
     </div>
