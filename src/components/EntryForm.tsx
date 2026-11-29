@@ -6,7 +6,7 @@ import { compressImage, kb } from "@/lib/client-image";
 import { readQueue, writeQueue } from "./OfflineSync";
 import { copyFor, type Locale } from "@/i18n/messages";
 
-type Outcome = { code: string; title: string; targetHours: number };
+type Outcome = { code: string; title: string; targetHours: number; activities?: { code: string; title: string; group?: string }[]; minActivities?: number };
 
 export function EntryForm({ outcomes, guidance, projects, locale = "en" }: { outcomes: Outcome[]; guidance: string; projects: { id: string; name: string; active: boolean }[]; locale?: Locale }) {
   const c = copyFor(locale);
@@ -34,6 +34,8 @@ export function EntryForm({ outcomes, guidance, projects, locale = "en" }: { out
     e.preventDefault();
     setErr(null);
     if (!outcome) return setErr("Choose which outcome this work counts towards.");
+    const chosen = outcomes.find((o) => o.code === outcome);
+    if (chosen?.minActivities && chosen.activities?.length && !activityCodeIn(activity, chosen)) return setErr("Choose the official activity code from your logbook.");
     if (!(hrs >= 0.5 && hrs <= 168)) return setErr("Hours must be between 0.5 and 168.");
     const clientRef = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const payload = { date, activity, outcomeCode: outcome, hours: hrs, notes, projectId, clientRef };
@@ -110,6 +112,21 @@ export function EntryForm({ outcomes, guidance, projects, locale = "en" }: { out
       </fieldset>
 
       <div className="card space-y-3 p-4">
+        {sel?.activities && sel.activities.length > 0 && (
+          <div>
+            <label className="label" htmlFor="actcode">Official logbook activity{sel.minActivities ? ` (at least ${sel.minActivities} different codes signed)` : " (optional)"}</label>
+            <select id="actcode" className="input" required={!!sel.minActivities} value={activityCodeIn(activity, sel)} onChange={(e) => {
+              const a = sel.activities!.find((x) => x.code === e.target.value);
+              const rest = activity.replace(codePrefix(activity, sel), "").replace(/^\s*-\s*/, "").trim();
+              setActivity(a ? `${a.code} ${a.title}${rest ? ` - ${rest}` : ""}` : rest);
+            }}>
+              <option value="">Choose the code from your logbook</option>
+              {groupActivities(sel.activities).map(([g, list]) => g ? (
+                <optgroup key={g} label={g}>{list.map((a) => <option key={`${a.code}-${a.title}`} value={a.code}>{a.code} {a.title}</option>)}</optgroup>
+              ) : list.map((a) => <option key={`${a.code}-${a.title}`} value={a.code}>{a.code} {a.title}</option>))}
+            </select>
+          </div>
+        )}
         <div>
           <label className="label" htmlFor="act">{c.what}</label>
           <textarea id="act" className="input min-h-24" maxLength={400} required placeholder={sel ? `e.g. ${sel.title.toLowerCase()} on Block B` : "Describe the task in simple words"} value={activity} onChange={(e) => setActivity(e.target.value)} />
@@ -132,4 +149,24 @@ export function EntryForm({ outcomes, guidance, projects, locale = "en" }: { out
       <button className="btn-primary w-full py-4 text-base" disabled={busy}>{busy ? c.saving : c.saveMentor}</button>
     </form>
   );
+}
+
+/** Official activity code (if any) the activity text starts with, limited to the chosen outcome's codes. */
+function activityCodeIn(activity: string, o: Outcome): string {
+  const first = activity.trim().split(/\s+/)[0] ?? "";
+  return o.activities?.some((a) => a.code === first) ? first : "";
+}
+
+/** "WA041 Carry out concrete work" prefix that the picker wrote, so a new pick replaces it. */
+function codePrefix(activity: string, o: Outcome): string {
+  const code = activityCodeIn(activity, o);
+  if (!code) return "";
+  const a = o.activities!.find((x) => x.code === code && activity.trim().startsWith(`${x.code} ${x.title}`));
+  return a ? `${a.code} ${a.title}` : code;
+}
+
+function groupActivities(list: NonNullable<Outcome["activities"]>): [string, NonNullable<Outcome["activities"]>][] {
+  const out = new Map<string, NonNullable<Outcome["activities"]>>();
+  for (const a of list) out.set(a.group ?? "", [...(out.get(a.group ?? "") ?? []), a]);
+  return [...out.entries()];
 }

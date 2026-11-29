@@ -18,6 +18,9 @@ import { refuseDemoWipe } from "../../prisma/seed/guard";
 import { DEMO_SESSION_SECRET, isDemoEnabled, revealOtpCode, sessionCookieSecure, sessionSecret } from "./session-token";
 import { signOffDigest } from "./signoff";
 import { allowRate, resetRateLimit, sameOrigin } from "./rate-limit";
+import { activityCodeOf, NDIP_CIVIL_SUPPORTING_EVIDENCE, NDIP_CIVIL_WORK_ACTIVITIES, SACQSP_AREAS } from "./official-logbooks";
+import { progressFrom } from "./progress";
+import { logbookTemplates } from "../../prisma/seed/reference";
 import { placementBlock } from "./logbook-access";
 import { copyFor } from "../i18n/messages";
 import { crossBorderConsentRequired } from "./residency";
@@ -397,4 +400,33 @@ test("a correction is saved and erasure removes the identity", async () => {
   assert.equal(gone?.firstName, null);
   assert.equal(gone?.idNumberHash, null);
   assert.ok(gone?.erasedAt);
+});
+
+test("official logbooks from the 29 Nov cidb pack are transcribed in full", () => {
+  assert.equal(NDIP_CIVIL_WORK_ACTIVITIES.length, 143);
+  assert.equal(NDIP_CIVIL_SUPPORTING_EVIDENCE.length, 15);
+  assert.equal(new Set(NDIP_CIVIL_WORK_ACTIVITIES.map((a) => a.code)).size, 143);
+  assert.equal(SACQSP_AREAS.reduce((sum, a) => sum + a.benchmarkPct, 0), 100);
+  assert.equal(activityCodeOf("WA041 Carry out concrete work - thrust blocks"), "WA041");
+  assert.equal(activityCodeOf("WA0128 Maintain site records"), "WA0128");
+  assert.equal(activityCodeOf("SE0108 Applying safe work practices"), "SE0108");
+  assert.equal(activityCodeOf("4.4 Took off quantities"), "4.4");
+  assert.equal(activityCodeOf("Measured brickwork"), null);
+});
+
+test("N Diploma progress counts distinct verified activity codes against the official minimum", () => {
+  const tpl = logbookTemplates().find((t) => t.id === "t-ndip-civ")!;
+  const day = new Date("2026-11-20");
+  const entry = (activity: string, outcomeCode: string, status = "APPROVED") => ({ status, hours: 8, outcomeCode, date: day, submittedAt: day, evidence: [], activity });
+  const entries = [
+    ...Array.from({ length: 9 }, (_, i) => entry(`${NDIP_CIVIL_WORK_ACTIVITIES[i]!.code} work`, "WA")),
+    entry(`${NDIP_CIVIL_WORK_ACTIVITIES[0]!.code} repeat`, "WA"),
+    entry(`${NDIP_CIVIL_WORK_ACTIVITIES[20]!.code} pending`, "WA", "PENDING"),
+  ];
+  const p = progressFrom({ template: tpl, entries, placements: [] }, new Date("2026-11-29"));
+  const wa = p.coverage.find((c) => c.code === "WA")!;
+  assert.equal(wa.activitiesDone, 9);
+  assert.equal(wa.activitiesRequired, 10);
+  assert.ok(p.activitiesShort.some((a) => a.code === "WA" && a.done === 9));
+  assert.ok(!("activities" in wa));
 });

@@ -73,7 +73,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
         <ul className="space-y-3">
           {p.coverage.map((c) => (
             <li key={c.code}>
-              <div className="mb-1 flex justify-between gap-2 text-sm"><span className="truncate"><b className="text-navy-900">{c.code}</b> {c.title}</span><span className="shrink-0 text-slate-500">{Math.round(c.hours)}/{c.targetHours} h</span></div>
+              <div className="mb-1 flex justify-between gap-2 text-sm"><span className="truncate"><b className="text-navy-900">{c.code}</b> {c.title}</span><span className="shrink-0 text-slate-500">{Math.round(c.hours)}/{c.targetHours} h{c.activitiesRequired ? ` - ${c.activitiesDone}/${c.activitiesRequired} codes` : ""}</span></div>
               <Progress value={c.pct} tone={c.pct >= 1 ? "green" : c.pct < 0.34 ? "amber" : "navy"} />
             </li>
           ))}

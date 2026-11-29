@@ -194,8 +194,10 @@ export async function seedDemo(client: PrismaClient) {
     ["pr-brt", "Civil Engineering", "Degree (NQF 7-8)", "CANDIDATE", "t-ecsa-cet", mentors.mahlangu.id, 4, "M4_360", "Transport Engineering", 12, "Gauteng", "Johannesburg Metro", "2026-04-01"],
     ["pr-ethekwini", "Building / Bricklaying", "NQF 2-4 (Occupational / Trade)", "LEARNER", "t-cidb-bld", mentors.nkosi.id, 2, "M2_APP", "Bricklaying and Plastering", 10, "KwaZulu-Natal", "eThekwini Metro", "2025-10-13"],
     ["pr-ethekwini", "Construction Management", "Diploma (NQF 6)", "STUDENT", "t-tut-civ", mentors.vanwyk.id, 3, "M3_WIL", "Building Science (WIL)", 10, "KwaZulu-Natal", "eThekwini Metro", "2025-10-13"],
+    // National N Diploma: Civil Engineering work experience (logbook shared by cidb, 29 Nov 2026)
+    ["pr-mtentu", "Civil Engineering", "TVET N4-N6", "STUDENT", "t-ndip-civ", mentors.gqeba.id, 3, "M3_WIL", "Civil Construction (N Diploma work experience)", 18, "Eastern Cape", "Ingquza Hill", "2026-05-04"],
   ] as const;
-  const counts = [3, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 1];
+  const counts = [3, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 1, 2];
   let n = 0;
   profiles.forEach((pr, idx) => {
     for (let k = 0; k < counts[idx]!; k++) {
@@ -207,12 +209,12 @@ export async function seedDemo(client: PrismaClient) {
       generated.push({
         id: `u-l-${String(n).padStart(3, "0")}`, first, surname, gender: female ? "Female" : "Male",
         equity: pick(["Black: African", "Black: African", "Black: African", "Black: African", "Black: Coloured", "Black: Indian/Asian", "White"]),
-        type: pr[3], discipline: pr[1], level: pr[2], qualification: pr[3] === "STUDENT" ? "National Diploma (in progress)" : pr[3] === "CANDIDATE" ? "BEng Tech / BSc Eng" : "NQF 2-4 occupational learning",
+        type: pr[3], discipline: pr[1], level: pr[2], qualification: pr[4] === "t-ndip-civ" ? "N6 Civil Engineering - National N Diploma work experience (in progress)" : pr[3] === "STUDENT" ? "National Diploma (in progress)" : pr[3] === "CANDIDATE" ? "BEng Tech / BSc Eng" : "NQF 2-4 occupational learning",
         province: pr[10], municipality: pr[11], urbanRural: rnd() < 0.45 ? "Rural" : "Urban", templateId: pr[4], mentorId: pr[5], project: pr[0], method: pr[6], category: pr[7], trade: pr[8], months: pr[9], start: pr[12],
-        institutionId: pr[3] === "STUDENT" ? "p-tut" : undefined, institutionName: pr[3] === "STUDENT" ? "Tshwane University of Technology" : pr[6] === 2 ? pick(["Tshwane South TVET College", "Capricorn TVET College", "King Hintsa TVET College", "Private training centre"]) : undefined,
+        institutionId: pr[4] === "t-ndip-civ" ? "p-tvet" : pr[3] === "STUDENT" ? "p-tut" : undefined, institutionName: pr[4] === "t-ndip-civ" ? "Tshwane South TVET College" : pr[3] === "STUDENT" ? "Tshwane University of Technology" : pr[6] === 2 ? pick(["Tshwane South TVET College", "Capricorn TVET College", "King Hintsa TVET College", "Private training centre"]) : undefined,
         publicTvet: pr[6] === 2 ? rnd() < 0.75 : false, employed: pr[7] === "M1_OCC" && k === 0, employmentStatus: pr[7] === "M1_OCC" && k === 0 ? "Employed" : "Unemployed",
         phone: `+2772${String(1000000 + n).slice(-7)}`, yy: pick([96, 98, 0, 1, 2, 3, 4, 5]), entries: completed ? 10 + Math.floor(rnd() * 6) : 4 + Math.floor(rnd() * 10),
-        consent: { "p-cbe-bnl": rnd() < 0.7 ? "GIVEN" : "DECLINED", "p-contractors": rnd() < 0.8 ? "GIVEN" : "DECLINED", ...(pr[3] === "STUDENT" ? { "p-tut": rnd() < 0.85 ? "GIVEN" : "DECLINED" } : {}), ...(pr[4] === "t-ecsa-cet" ? { "p-ecsa": "GIVEN" } : {}) },
+        consent: { "p-cbe-bnl": rnd() < 0.7 ? "GIVEN" : "DECLINED", "p-contractors": rnd() < 0.8 ? "GIVEN" : "DECLINED", ...(pr[4] === "t-ndip-civ" ? { "p-tvet": rnd() < 0.85 ? "GIVEN" : "DECLINED" } : pr[3] === "STUDENT" ? { "p-tut": rnd() < 0.85 ? "GIVEN" : "DECLINED" } : {}), ...(pr[4] === "t-ecsa-cet" ? { "p-ecsa": "GIVEN" } : {}) },
         placementStatus: completed ? "COMPLETED" : "ACTIVE",
       });
     }
@@ -261,12 +263,17 @@ export async function seedDemo(client: PrismaClient) {
   // ---------- Logbook entries, evidence, sign-offs ----------
   const ACTIVITIES: Record<string, Record<string, string[]>> = {
     "t-sacqsp": {
-      Q1: ["Measured brickwork quantities for Block B from revised drawings", "Took off reinforcement schedules for ground beams", "Measured roof coverings and rainwater goods"],
-      Q2: ["Updated the elemental cost plan after the ablution redesign", "Prepared a cash-flow forecast for the client meeting"],
-      Q3: ["Drafted the bill of quantities section for finishes (rev 3)", "Compiled variation order VO-07 documentation"],
-      Q4: ["Assisted with subcontractor tender adjudication for steel windows"],
-      Q5: ["Prepared payment certificate 6 and reconciled materials on site", "Reviewed contractor claim for delay and flagged a 4% variance"],
-      Q6: ["Attended site meeting and recorded minutes on cost implications"],
+      Q1: ["1.1 Attended the project initiation meeting and drafted the QS scope of services"],
+      Q2: ["2.3 Prepared a preliminary estimate of construction cost for the ablution block"],
+      Q3: ["3.3 Updated the detailed cost estimate after the ablution redesign", "3.6 Applied the escalation formula to the cost plan"],
+      Q4: ["4.4 Measured brickwork quantities for Block B from revised drawings", "4.4 Took off reinforcement schedules for ground beams", "4.3 Drafted the bill of quantities section for finishes (rev 3)", "4.8 Assisted with subcontractor tender adjudication for steel windows"],
+      Q5: ["5.6 Prepared payment certificate 6 and reconciled materials on site", "5.5 Reviewed contractor claim for delay and flagged a 4% variance", "5.1 Attended site meeting and recorded minutes on cost implications", "5.2 Prepared a cash-flow forecast for the client meeting", "5.3 Compiled variation order VO-07 documentation"],
+      Q6: ["6.1 Drafted the Phase 1 final account summary for agreement"],
+      Q7: ["7.1 Updated the procurement programme for long-lead items"],
+    },
+    "t-ndip-civ": {
+      WA: ["WA041 Carry out concrete work - cast thrust blocks on the bulk main", "WA037 Carry out manual excavation - trial holes at CH 1+200", "WA040 Carry out basic levelling - pegs for the pipe bedding", "WA052 Install water mains pipelines - 160 mm uPVC section", "WA042 Install trench support - shoring before entry", "WA071 Conduct earthworks - layer works for the access road", "WA0128 Maintain site records - daily plant and labour log", "WA034 Carry out measurements and calculations - fill volumes", "WA036 Read and interpret plans and job specifications - culvert drawing", "WA057 Repair potholes - access road maintenance"],
+      SE: ["SE0108 Applying safe work practices - toolbox talk on excavations", "SE0107 Checking for conformance to specifications - bedding thickness", "SE0101 Reading job sheets and drawings for the day's pipe section", "SE0114 Site isolation, signage and barriers at the road crossing"],
     },
     "t-tut-civ": {
       W1: ["Set out pipeline centre-line and chainage pegs with the survey team", "Levelled invert points between CH 2+400 and 2+900"],

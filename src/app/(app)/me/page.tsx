@@ -9,6 +9,7 @@ import { fmtDate, fmtDateTime, hours } from "@/lib/format";
 import { LEARNER_TYPE_LABEL, type LearnerType, NOTIONAL_COST, PROVINCES } from "@/lib/constants";
 import { CorrectDetails } from "@/components/CorrectDetails";
 import { FileDown, FileJson, QrCode } from "lucide-react";
+import { REGISTRATION_CHECKLISTS } from "@/lib/official-logbooks";
 
 export default async function Me() {
   const u = await requireUser(["LEARNER"]);
@@ -53,6 +54,15 @@ export default async function Me() {
           </ul>
         )}
       </Card>
+
+      {u.template && REGISTRATION_CHECKLISTS[u.template.code] && (
+        <Card title={<span id="registration-pack">What your {u.template.code.startsWith("NDIP") ? "logbook" : "registration"} pack needs</span>}>
+          <ul className="list-disc space-y-1 pl-5 text-sm text-slate-700">
+            {REGISTRATION_CHECKLISTS[u.template.code]!.items.map((it) => <li key={it}>{it}</li>)}
+          </ul>
+          <p className="mt-2 text-xs text-slate-500">Source: {REGISTRATION_CHECKLISTS[u.template.code]!.source}. Confirm current requirements with the council before you submit.</p>
+        </Card>
+      )}
 
       <Card title={<span id="a4">Placements & Form A4 Supervisor Agreement</span>}>
         {placements.length === 0 ? <p className="text-sm text-slate-500">You are not placed on a BUILD project yet. Check <Link href="/jobs" className="font-semibold underline">Opportunities</Link>.</p> : (

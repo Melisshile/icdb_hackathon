@@ -4,6 +4,7 @@ import { ok, readJson, str } from "@/lib/http";
 import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
 import { parseOutcomes } from "@/lib/templates";
+import { activityCodeOf } from "@/lib/official-logbooks";
 import { visibleLearnerIds } from "@/lib/access";
 import { duplicateForCaller, learnerListScope } from "@/lib/guards";
 import { parseHours } from "@/lib/hours-input";
@@ -38,7 +39,13 @@ export const POST = handle(async (req: Request) => {
   if (hours == null) throw new ApiError(422, "Hours must be between 0.5 and 168.");
   const outcomes = parseOutcomes(u.template.outcomes);
   const outcomeCode = str(b.outcomeCode, "Competency / outcome");
-  if (!outcomes.some((o) => o.code === outcomeCode)) throw new ApiError(422, "Choose an outcome from your logbook template.");
+  const outcome = outcomes.find((o) => o.code === outcomeCode);
+  if (!outcome) throw new ApiError(422, "Choose an outcome from your logbook template.");
+  // Official logbooks that count signed activities (N Diploma WA/SE codes) need the code at the start of the activity.
+  if (outcome.minActivities && outcome.activities?.length) {
+    const code = activityCodeOf(String(b.activity ?? ""));
+    if (!code || !outcome.activities.some((a) => a.code === code)) throw new ApiError(422, `Start the activity with an official ${outcome.code} code from your logbook, e.g. ${outcome.activities[0]!.code}.`);
+  }
   const clientRef = b.clientRef ? str(b.clientRef, "clientRef", { max: 64 }) : null;
   if (clientRef) {
     const dup = await prisma.logbookEntry.findUnique({ where: { clientRef } });

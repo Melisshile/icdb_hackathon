@@ -57,7 +57,7 @@ export function poeJson(l: PoeData, verifyCode: string, baseUrl: string) {
       professionalBody: l.professionalBody?.name ?? null,
       mentor: l.mentor ? `${l.mentor.name}${l.mentor.title ? " " + l.mentor.title : ""}` : null,
     },
-    template: l.template ? { code: l.template.code, name: l.template.name, issuer: l.template.issuer.name, requiredHours: l.template.requiredHours, outcomes } : null,
+    template: l.template ? { code: l.template.code, name: l.template.name, issuer: l.template.issuer.name, requiredHours: l.template.requiredHours, outcomes: outcomes.map(({ activities: _activities, ...o }) => o) } : null,
     placements: l.placements.map((p) => ({ project: p.project.name, contract: p.project.contractNumber, contractor: p.project.contractor.name, method: p.method, trade: p.trade, start: p.startDate, end: p.endDate })),
     entries: approved.map((e) => ({
       date: e.date.toISOString().slice(0, 10),
@@ -181,7 +181,7 @@ async function renderPdf(l: PoeData, prog: ReturnType<typeof progressFrom>, json
   y -= 16;
   for (const c of prog.coverage) {
     ensure(16);
-    text(`${c.code}  ${c.title}`.slice(0, 70), M, 8.5);
+    text(`${c.code}${c.activitiesRequired ? ` [${c.activitiesDone}/${c.activitiesRequired} codes]` : ""}  ${c.title}`.slice(0, 70), M, 8.5);
     const bx = M + 330, bw = 150;
     page.drawRectangle({ x: bx, y: y - 1, width: bw, height: 7, color: rgb(0.9, 0.92, 0.95) });
     page.drawRectangle({ x: bx, y: y - 1, width: bw * c.pct, height: 7, color: rgb(0.06, 0.6, 0.42) });

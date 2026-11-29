@@ -23,7 +23,7 @@ export const POST = handle(async (req: Request) => {
   }
   if (rows.length === 0) throw new ApiError(422, "No learner rows found below the header rows.");
   if (rows.length > 500) throw new ApiError(422, "Up to 500 rows per upload.");
-  const templateId = discipline === "Electrician (Trade)" ? "t-qcto-elec" : learnerType === "STUDENT" ? "t-tut-civ" : learnerType === "CANDIDATE" ? (discipline === "Quantity Surveying" ? "t-sacqsp" : "t-ecsa-cet") : "t-cidb-bld";
+  const templateId = discipline === "Electrician (Trade)" ? "t-qcto-elec" : discipline === "Civil Engineering" && learnerType !== "CANDIDATE" && level === "TVET N4-N6" ? "t-ndip-civ" : learnerType === "STUDENT" ? "t-tut-civ" : learnerType === "CANDIDATE" ? (discipline === "Quantity Surveying" ? "t-sacqsp" : "t-ecsa-cet") : "t-cidb-bld";
   const res = await importPersons(rows, u.id, file.name, { learnerType, discipline, level, templateId, mentorId: u.role === "MENTOR" ? u.id : null });
   return ok({ batchId: res.batch.id, rows: rows.length, created: res.created, errors: res.errors }, 201);
 });

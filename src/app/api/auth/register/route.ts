@@ -17,8 +17,10 @@ type Body = {
   municipality?: string; institutionId?: string; gender?: string; idNumber?: string; consents?: Record<string, boolean>; startedAt?: number; mentorId?: string; guardianConsent?: boolean; crossBorderConsent?: boolean;
 };
 
-function templateFor(type: string, discipline: string): string | null {
+function templateFor(type: string, discipline: string, level?: string): string | null {
   if (discipline === "Quantity Surveying" && type === "CANDIDATE") return "t-sacqsp";
+  // National N Diploma: Civil Engineering work experience (official logbook shared by cidb, 29 Nov 2026)
+  if (discipline === "Civil Engineering" && type !== "CANDIDATE" && level === "TVET N4-N6") return "t-ndip-civ";
   if (discipline === "Civil Engineering" && type === "CANDIDATE") return "t-ecsa-cet";
   if (type === "STUDENT") return "t-tut-civ";
   if (discipline === "Electrician (Trade)" || discipline === "Electrical Engineering") return "t-qcto-elec";
@@ -71,7 +73,7 @@ export const POST = handle(async (req: Request) => {
   }
 
   const institutionId = b.institutionId && (await prisma.partner.findUnique({ where: { id: b.institutionId } })) ? b.institutionId : null;
-  const templateId = templateFor(learnerType, discipline);
+  const templateId = templateFor(learnerType, discipline, level);
   const requestedMentorId = b.mentorId || null;
   const requestedMentor = requestedMentorId ? await prisma.user.findUnique({ where: { id: requestedMentorId }, select: { role: true } }) : null;
   const mentorId = registrationMentorId({
