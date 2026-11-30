@@ -1,3 +1,4 @@
+import { maxDailyHours } from "@/lib/hours-input";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { parseOutcomes } from "@/lib/templates";
@@ -21,6 +22,7 @@ export default async function NewEntry() {
         outcomes={parseOutcomes(u.template?.outcomes ?? "[]")}
         guidance={u.template?.guidance ?? ""}
         projects={placements.map((p) => ({ id: p.project.id, name: p.project.name, active: p.status === "ACTIVE" }))}
+        maxHours={maxDailyHours()}
       />
     </div>
   );

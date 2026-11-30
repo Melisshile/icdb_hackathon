@@ -36,22 +36,35 @@ DEMO_ENABLED=true
 SESSION_SECRET=a-long-random-string-you-keep-secret
 ```
 
-Leave `DEMO_ENABLED=true` for the summit and set `DEMO_GATE` to a passphrase you tell the judges in the room. On Vercel, `/demo` stays closed until that passphrase is set, so the public URL is not an admin login. Set `DEMO_ENABLED=false` when the sample door should close. Real registration on `/` keeps working either way. Hosted sign-in does not return the one-time code. Set `OTP_WEBHOOK_URL` when you connect SMS or email.
+Leave `DEMO_ENABLED=true` for the summit and set `DEMO_GATE` to a room passphrase of at least 12 characters (a short phrase of four or more words is easiest to read out). Tell the judges in the room; never commit it. On Vercel, `/demo` shows a friendly "opens at the summit" card until a strong enough passphrase is set, so the public URL is not an admin login. `DEMO_GATE_MIN_LENGTH` (default 12, never below 8) sets the minimum. Set `DEMO_ENABLED=false` when the sample door should close. Real registration on `/` keeps working either way.
 
-The Vercel build runs `prisma migrate deploy` when `DATABASE_URL` starts with `postgres`, then `npm run seed:reference`. That upserts partners and logbook templates only. It does not create people. After the first successful deploy, and only while nobody has registered for real, load the sample personas once from this laptop (this wipes that database):
+Sample one-time codes (`OTP_DEMO_ALLOWLIST=*.demo`) are shown on screen only after the room passphrase is entered on `/demo`, only for sample people (`demoPersona`) or brand-new `.demo` registrations, and never for roles in `OTP_DEMO_DENY_ROLES` (default `ADMIN`; admins use the one-click buttons on `/demo`). Real accounts never see a code. Shared sample logins may ask for up to `OTP_DEMO_MAX_ISSUES` codes per 10 minutes (default 30); real accounts keep the strict limit of 5. The code request never says whether an account exists.
+
+Other settings added on 30 Nov 2026: `LOGBOOK_MAX_DAILY_HOURS` (default 14, allowed 8-24) caps one day's logbook hours, including the sum of entries on the same day. `DEFAULT_MENTOR_EMAIL` links self-registered learners to that mentor when they do not name one (they can also link a mentor later from Home). `CIDB_REGISTER_API_URL` turns on the live cidb Register of Contractors check; the fictional seed contractors always show a readable "sample, not on the live register" result.
+
+The Vercel build runs `prisma migrate deploy` when `DATABASE_URL` starts with `postgres`, then `npm run seed:reference`. That upserts partners and logbook templates only. It does not create people.
+
+### Reseed the hosted demo data (one command, guarded)
+
+Run this from the laptop, only while nobody has registered for real. It wipes the hosted database and reloads the fictional sample data.
 
 ```bat
-cd /d C:\Users\HileKp\Downloads\dev\n1\icdb_hackathon
-set DATABASE_URL=postgres://USER:PASSWORD@db.prisma.io:5432/postgres?sslmode=require
-set DIRECT_URL=%DATABASE_URL%
-set SEED_RESET=yes
-npx prisma migrate deploy
-npm run seed:demo
+cd /d C:\Users\Administrator\Downloads\dev\n1\icdb_hackathon
+set RESEED_DATABASE_URL=postgres://USER:PASSWORD@db.prisma.io:5432/postgres?sslmode=require
+npm run reseed:live
 ```
 
-`DIRECT_URL` must be that postgres URL, not the website address. Use the direct host (`db.prisma.io`), not the pooled host. `npm run seed:demo` refuses to run once any user has `demoPersona` false. Do not set `SEED_FORCE` to get past that. New registrations stay in the database and are not sample personas.
+That first run is a dry run: it changes nothing and lists how many users are sample, erased or real (learner numbers only). If it reports real registrations it refuses; do not force it. When the dry run is clean, run the printed command, for example:
 
-Also set `BNL_API_KEY` to a long random value. On Vercel the public demo key is rejected. Set `OTP_DEMO_ALLOWLIST=*.demo` so the sample emails can show a code if SMS is down. Real numbers never see the code. Set `DEMO_GATE` or `/demo` stays closed.
+```bat
+npm run reseed:live -- --yes --confirm-host=db.prisma.io --allow-erased
+```
+
+`--allow-erased` is needed only when the dry run lists erased records (people who already used "erase my data"). The script applies migrations, marks the sample people, runs the demo seed with `SEED_RESET=yes`, prints PASS/FAIL checks (personas per role, consents, vacancies, N Diploma learners, BNL records) and switches Prisma back to the laptop SQLite database. It reads the URL only from `RESEED_DATABASE_URL`, never prints it, and refuses pooled hosts and `prisma+postgres://` URLs. Close the window afterwards (or `set RESEED_DATABASE_URL=`) so the URL does not linger. Safe to repeat.
+
+The older manual steps still work: `set DATABASE_URL=...`, `set DIRECT_URL=%DATABASE_URL%`, `set SEED_RESET=yes`, `npx prisma migrate deploy`, `npm run seed:demo`. `npm run seed:demo` refuses to run once any user has `demoPersona` false. Do not set `SEED_FORCE` to get past that.
+
+Also set `BNL_API_KEY` to a long random value. On Vercel the public demo key is rejected.
 
 Evidence files are stored in the database, so uploads survive on Vercel. The laptop still keeps a copy under `storage\uploads`.
 
@@ -173,6 +186,7 @@ No AI services, analytics or cloud APIs are used at runtime.
 | `npm run dev` | Dev server on :3000 |
 | `npm run build` / `npm start` | Production build / server |
 | `npm run seed` | Wipe and reload sample data |
+| `npm run reseed:live` | Guarded dry run / reseed of the hosted demo database (see Host on Vercel) |
 | `npm run setup` | .env + prisma generate + db push + seed |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run db:reset` | Force-reset the schema, then seed |

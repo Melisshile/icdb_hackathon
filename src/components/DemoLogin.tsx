@@ -25,17 +25,18 @@ export function DemoLogin({ accounts }: { accounts: DemoAccount[] }) {
     <div className="space-y-3">
       {ROLES.map((r) => {
         const list = accounts.filter((a) => a.role === r.role);
+        if (list.length === 0) return null;
         return (
           <div key={r.role}>
             <div className="flex items-baseline justify-between">
               <span className="text-sm font-bold text-navy-900">{r.title}</span>
-              <span className="text-xs text-slate-500">{r.hint}</span>
+              <span className="text-xs text-slate-600">{r.hint}</span>
             </div>
             <div className="mt-1 flex flex-wrap gap-2">
               {list.map((a) => (
                 <button key={a.id} type="button" disabled={!!busy} onClick={() => go(a.id)} className="rounded-lg border-2 border-slate-200 px-2.5 py-1.5 text-left text-xs hover:border-gold-500 hover:bg-gold-300/20 disabled:opacity-60">
                   <span className="block font-semibold text-navy-900">{busy === a.id ? "Signing in..." : a.name}</span>
-                  <span className="block text-slate-500">{a.detail}</span>
+                  <span className="block text-slate-600">{a.detail}</span>
                 </button>
               ))}
             </div>

@@ -35,7 +35,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
       <Card title="Contract Skills Development Goal (BUILD Skills Standard, GG 54575)" action={<CsdgStatus status={csdg.status} />}>
         <div className="mb-1 flex justify-between text-sm"><span>Achieved {pct(csdg.progress)}</span><span className="text-slate-500">Expected by now {pct(csdg.elapsed)}</span></div>
-        <div className="relative"><Progress value={csdg.progress} tone={csdg.status === "BEHIND" ? "red" : csdg.status === "AT_RISK" ? "amber" : "green"} /><span className="absolute top-[-3px] h-4 w-0.5 bg-navy-900" style={{ left: `${Math.min(100, csdg.elapsed * 100)}%` }} aria-hidden /></div>
+        <div className="relative"><Progress value={csdg.progress} label={`CSDG achieved ${Math.round(csdg.progress * 100)}% of target`} tone={csdg.status === "BEHIND" ? "red" : csdg.status === "AT_RISK" ? "amber" : "green"} /><span className="absolute top-[-3px] h-4 w-0.5 bg-navy-900" style={{ left: `${Math.min(100, csdg.elapsed * 100)}%` }} aria-hidden /></div>
         <p className="mt-2 text-xs text-slate-500">Planned placements cover {pct(csdg.plannedCoverage)} of the target. Started {fmtDate(p.startDate)}, practical completion {fmtDate(completion)}. Notional monthly costs from Table 3; employed learners capped at 33%.</p>
         <table className="tbl mt-3"><thead><tr><th>Method</th><th>People</th><th>Achieved</th><th>Planned</th></tr></thead>
           <tbody>{A2_METHOD_ROWS.map((m) => { const b = csdg.byMethod[m.method]; return <tr key={m.method}><td>{m.label}</td><td>{b?.people ?? 0}</td><td>{rand(b?.achieved ?? 0)}</td><td>{rand(b?.planned ?? 0)}</td></tr>; })}</tbody></table>

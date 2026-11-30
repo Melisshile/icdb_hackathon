@@ -37,7 +37,7 @@ export default async function ReviewEntry({ params }: { params: Promise<{ id: st
         {cov && (
           <div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm">
             <div className="mb-1 flex justify-between"><span>{e.outcomeCode} verified so far</span><span>{Math.round(cov.hours)}/{cov.targetHours} h</span></div>
-            <Progress value={cov.pct} tone="navy" />
+            <Progress value={cov.pct} label={`Outcome coverage ${Math.round(cov.pct * 100)}%`} tone="navy" />
           </div>
         )}
       </Card>

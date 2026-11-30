@@ -17,7 +17,7 @@ export default async function Landing() {
     prisma.project.count(),
   ]);
   return (
-    <div className="min-h-dvh bg-navy-900">
+    <main id="main" className="min-h-dvh bg-navy-900">
       <div className="decor bg-[radial-gradient(ellipse_at_top_right,rgba(242,169,0,.25),transparent_55%)]">
         <div className="mx-auto max-w-6xl px-4 py-6 sm:py-10">
           <header className="flex items-center justify-between">
@@ -66,11 +66,11 @@ export default async function Landing() {
               </div>
             </div>
           </div>
-          <footer className="mt-12 border-t border-navy-800 pt-4 text-xs text-slate-500">
+          <footer className="mt-12 border-t border-navy-800 pt-4 text-xs text-slate-400">
             Built by Team MHILE - Hilaire Ntibashima and Michael Sibanyoni (Tshwane University of Technology) for the cidb LMS Innovation Hackathon, 1-2 December 2026. <a href="/privacy" className="font-semibold text-slate-300 underline">Privacy notice</a>. This is not an official cidb production system.
           </footer>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

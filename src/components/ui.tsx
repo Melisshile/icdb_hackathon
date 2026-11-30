@@ -19,9 +19,11 @@ export function PageHeader({ title, subtitle, actions, back }: { title: string; 
   );
 }
 
-export function Card({ children, className = "", title, action }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode }) {
+export function Card({ children, className = "", title, action, scrollLabel }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode; scrollLabel?: string }) {
+  // scrollLabel: the card scrolls sideways (wide table), so keyboard users must be able to focus it (WCAG 2.1.1).
+  const scroll = scrollLabel ? { tabIndex: 0, role: "region", "aria-label": scrollLabel } : {};
   return (
-    <section className={`card p-4 sm:p-5 ${className}`}>
+    <section className={`card p-4 sm:p-5 ${className}`} {...scroll}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
           {title && <h2 className="text-sm font-bold tracking-wide text-slate-500 uppercase">{title}</h2>}
@@ -48,8 +50,10 @@ export function Stat({ label, value, hint, tone = "navy" }: { label: string; val
 export function Progress({ value, tone = "green", label }: { value: number; tone?: "green" | "gold" | "navy" | "red" | "amber"; label?: string }) {
   const c = { green: "bg-emerald-500", gold: "bg-gold-500", navy: "bg-navy-700", red: "bg-red-500", amber: "bg-amber-500" }[tone];
   const v = Math.max(0, Math.min(1, value || 0));
+  const pct = Math.round(v * 100);
+  // Every progress bar needs an accessible name (WCAG 4.1.2). Callers pass a specific label; this is the fallback.
   return (
-    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow={Math.round(v * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+    <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${pct}%`} aria-label={label ?? `Progress ${pct}%`}>
       <div className={`h-full rounded-full ${c}`} style={{ width: `${v * 100}%` }} />
     </div>
   );

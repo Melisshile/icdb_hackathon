@@ -1,5 +1,4 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { isOtpAllowlisted } from "./messaging/otp-allowlist";
 
 export const SESSION_COOKIE = "cidb_lms_session";
 const MAX_AGE = 60 * 60 * 12; // 12 hours
@@ -13,12 +12,39 @@ export function isDemoMode(): boolean {
 
 /**
  * Sample sign-in. On a laptop it is open unless DEMO_ENABLED=false.
- * On Vercel it stays closed until DEMO_GATE is set, so the public URL is not an admin login.
+ * On Vercel it stays closed until DEMO_GATE is set to a passphrase of at least DEMO_GATE_MIN_LENGTH (12) characters,
+ * so the public URL is not an admin login.
  */
 export function isDemoEnabled(): boolean {
   if ((process.env.DEMO_ENABLED ?? "true").toLowerCase() === "false") return false;
-  if (process.env.VERCEL === "1" && !process.env.DEMO_GATE) return false;
+  if (process.env.VERCEL === "1" && !demoGateStrong()) return false;
   return true;
+}
+
+/** Minimum DEMO_GATE length on a hosted site (default 12, never below 8). A short room passphrase is easy to guess. */
+export function demoGateMinLength(env: NodeJS.ProcessEnv = process.env): number {
+  const n = Number.parseInt(env.DEMO_GATE_MIN_LENGTH ?? "", 10);
+  return Number.isFinite(n) && n >= 8 ? n : 12;
+}
+
+export function demoGateStrong(env: NodeJS.ProcessEnv = process.env): boolean {
+  const gate = env.DEMO_GATE ?? "";
+  return gate.length >= demoGateMinLength(env);
+}
+
+/** Why /demo is closed, for a friendly message. Never returns the passphrase itself. */
+export function demoState(env: NodeJS.ProcessEnv = process.env): "open" | "off" | "not-ready" {
+  if ((env.DEMO_ENABLED ?? "true").toLowerCase() === "false") return "off";
+  if (env.VERCEL === "1" && !demoGateStrong(env)) return "not-ready";
+  return "open";
+}
+
+/** Constant-time passphrase check. Surrounding spaces are ignored, so a pasted passphrase still works. */
+export function demoGateMatches(key: string, gate = process.env.DEMO_GATE ?? ""): boolean {
+  if (!gate) return false;
+  const a = createHmac("sha256", "demo-gate-compare").update(key.trim()).digest();
+  const b = createHmac("sha256", "demo-gate-compare").update(gate.trim()).digest();
+  return timingSafeEqual(a, b);
 }
 
 export const DEMO_GATE_COOKIE = "cidb_lms_demo_gate";
@@ -42,9 +68,9 @@ export function demoGateToken(gate = process.env.DEMO_GATE ?? ""): string {
 /**
  * The one-time code is shown only on the local demo.
  * A hosted site never puts it in the response. Set OTP_WEBHOOK_URL to deliver it.
+ * Sample (.demo) contacts on a hosted site are handled by lib/demo-otp.ts, behind the /demo gate.
  */
-export function revealOtpCode(contact?: string): boolean {
-  if (contact && isOtpAllowlisted(contact)) return true;
+export function revealOtpCode(): boolean {
   if ((process.env.OTP_SHOW_CODE ?? "").toLowerCase() === "false") return false;
   if (process.env.VERCEL === "1") return false;
   if (process.env.SMS_PROVIDER || process.env.EMAIL_PROVIDER || process.env.OTP_WEBHOOK_URL) return false;

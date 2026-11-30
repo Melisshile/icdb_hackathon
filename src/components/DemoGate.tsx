@@ -15,14 +15,14 @@ export function DemoGate() {
     const res = await fetch("/api/auth/demo-gate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key }) });
     const data = (await res.json()) as { error?: string };
     setBusy(false);
-    if (!res.ok) return setErr(data.error ?? "The demo gate did not open.");
+    if (!res.ok) return setErr(data.error ?? "The passphrase did not open the demo.");
     router.refresh();
   }
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      <p className="text-sm text-slate-600">This hosted demo asks for the room passphrase before it shows sample accounts. Real registration does not use this.</p>
-      <label className="label" htmlFor="demo-gate">Demo gate</label>
+      <p className="text-sm text-slate-600">Enter the room passphrase to see the sample accounts. The Team MHILE presenter shares it at the summit. Real registration does not need it.</p>
+      <label className="label" htmlFor="demo-gate">Room passphrase</label>
       <input id="demo-gate" className="input" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} required />
       {err && <p className="text-sm font-semibold text-red-700" role="alert">{err}</p>}
       <button className="btn-primary w-full" disabled={busy}>{busy ? "Checking..." : "Open the demo"}</button>

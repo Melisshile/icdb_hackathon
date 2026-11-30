@@ -45,7 +45,7 @@ export default async function MentorLearners() {
                     {p.atRisk ? <Badge tone="red">At risk</Badge> : p.completed ? <Badge tone="green">Complete</Badge> : <Badge tone="navy">On track</Badge>}
                   </div>
                   <div className="mt-3 text-xs text-slate-600">{hours(p.verified)} of {p.required} h verified{p.pending ? ` - ${hours(p.pending)} pending` : ""}</div>
-                  <Progress value={p.hoursPct} />
+                  <Progress value={p.hoursPct} label={`Verified hours ${Math.round(p.hoursPct * 100)}%`} />
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Link href={`/learners/${m.id}`} className="btn-outline">Profile</Link>
                     {m.templateId === "t-cidb-bld" && <Link href={`/mentor/evaluate/${m.id}`} className="btn-primary">Site logbook evaluation</Link>}

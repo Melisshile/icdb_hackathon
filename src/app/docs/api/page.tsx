@@ -21,7 +21,7 @@ export default function ApiDocs() {
         </div>
         <div className="card p-4 text-sm">
           <h2 className="font-bold text-navy-900">Try the mock CBE BNL (INT-1)</h2>
-          <pre className="mt-2 overflow-x-auto rounded-lg bg-navy-950 p-3 text-xs text-emerald-200">{`curl -H "x-api-key: demo-bnl-key" http://localhost:3000/api/mock/bnl/v1/learners
+          <pre tabIndex={0} aria-label="Example request" className="mt-2 overflow-x-auto rounded-lg bg-navy-950 p-3 text-xs text-emerald-200">{`curl -H "x-api-key: demo-bnl-key" http://localhost:3000/api/mock/bnl/v1/learners
 curl -H "x-api-key: demo-bnl-key" http://localhost:3000/api/mock/bnl/v1/learners/<learnerNumber>
 curl http://localhost:3000/api/health`}</pre>
           <p className="mt-2 text-xs text-slate-500">Set BNL_API_URL in .env to point the LMS at the real cidb-supplied mock; the payload schema stays the same.</p>

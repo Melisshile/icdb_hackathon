@@ -7,7 +7,7 @@ import { parseOutcomes } from "@/lib/templates";
 import { activityCodeOf } from "@/lib/official-logbooks";
 import { visibleLearnerIds } from "@/lib/access";
 import { duplicateForCaller, learnerListScope } from "@/lib/guards";
-import { parseHours } from "@/lib/hours-input";
+import { dayWindow, fitsInDay, hoursError, maxDailyHours, parseHours } from "@/lib/hours-input";
 import { placementBlock } from "@/lib/logbook-access";
 
 /** GET: entries the caller may see (SEC-1). Optional ?status=PENDING&learnerId= */
@@ -35,8 +35,12 @@ export const POST = handle(async (req: Request) => {
   const date = new Date(str(b.date, "Date"));
   if (isNaN(date.getTime())) throw new ApiError(422, "Date is not valid.");
   if (date.getTime() > Date.now() + 86400000) throw new ApiError(422, "You cannot log work in the future.");
-  const hours = parseHours(Number(b.hours));
-  if (hours == null) throw new ApiError(422, "Hours must be between 0.5 and 168.");
+  const maxHours = maxDailyHours();
+  const hours = parseHours(Number(b.hours), maxHours);
+  if (hours == null) throw new ApiError(422, hoursError(maxHours));
+  const sameDay = await prisma.logbookEntry.aggregate({ where: { learnerId: u.id, date: dayWindow(date), status: { not: "REJECTED" } }, _sum: { hours: true } });
+  const logged = sameDay._sum.hours ?? 0;
+  if (!fitsInDay(logged, hours, maxHours)) throw new ApiError(422, `You already logged ${logged} h on that day. One day can hold at most ${maxHours} h.`);
   const outcomes = parseOutcomes(u.template.outcomes);
   const outcomeCode = str(b.outcomeCode, "Competency / outcome");
   const outcome = outcomes.find((o) => o.code === outcomeCode);

@@ -88,7 +88,7 @@ export default async function LearnerProfile({ params, searchParams }: { params:
         <Card title="Competency coverage" className="lg:col-span-2">
           <ul className="space-y-2.5">
             {p.coverage.map((c) => (
-              <li key={c.code}><div className="mb-1 flex justify-between gap-2 text-sm"><span className="truncate"><b>{c.code}</b> {c.title}</span><span className="shrink-0 text-slate-500">{Math.round(c.hours)}/{c.targetHours} h{c.activitiesRequired ? ` - ${c.activitiesDone}/${c.activitiesRequired} codes` : ""}</span></div><Progress value={c.pct} tone={c.pct >= 1 ? "green" : c.pct < 0.34 ? "amber" : "navy"} /></li>
+              <li key={c.code}><div className="mb-1 flex justify-between gap-2 text-sm"><span className="truncate"><b>{c.code}</b> {c.title}</span><span className="shrink-0 text-slate-500">{Math.round(c.hours)}/{c.targetHours} h{c.activitiesRequired ? ` - ${c.activitiesDone}/${c.activitiesRequired} codes` : ""}</span></div><Progress value={c.pct} label={`${c.code} ${c.title}: ${Math.round(c.pct * 100)}% of target hours`} tone={c.pct >= 1 ? "green" : c.pct < 0.34 ? "amber" : "navy"} /></li>
             ))}
           </ul>
         </Card>

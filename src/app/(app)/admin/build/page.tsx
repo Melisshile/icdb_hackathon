@@ -13,7 +13,7 @@ export default async function AdminBuild() {
   return (
     <div>
       <PageHeader title="BUILD programme compliance" subtitle={`CSDG and Practice Guideline 1a checks across ${rows.length} contracts - generated ${fmtDate(new Date())}`} actions={<div className="flex gap-2"><a className="btn-outline no-print" href="/api/reports/build-csv"><Download size={16} /> CSV</a><PrintButton label="Print report" /></div>} />
-      <div className="card overflow-x-auto p-0">
+      <div className="card overflow-x-auto p-0" tabIndex={0} role="region" aria-label="BUILD compliance table (scrolls sideways)">
         <table className="tbl">
           <thead><tr><th>Contract</th><th>Contractor</th><th>CSDG target</th><th>Achieved</th><th>Status</th>{keys.map((k) => <th key={k} className="text-center">{k}</th>)}<th>Score</th></tr></thead>
           <tbody>{rows.map((r) => (
@@ -21,7 +21,7 @@ export default async function AdminBuild() {
               <td><Link className="font-semibold hover:underline" href={`/projects/${r.project.id}`}>{r.project.name}</Link><div className="text-xs text-slate-500">{r.project.contractNumber} - {r.project.classOfWorks}</div></td>
               <td className="text-xs">{r.project.contractor.name}<div className="text-slate-500">{r.project.contractor.cidbGrade}</div></td>
               <td>{rand(r.csdg.target)}</td>
-              <td className="min-w-28"><div className="text-xs">{rand(r.csdg.achieved)} ({pct(r.csdg.progress)})</div><Progress value={r.csdg.progress} tone={r.csdg.status === "BEHIND" ? "red" : r.csdg.status === "AT_RISK" ? "amber" : "green"} /></td>
+              <td className="min-w-28"><div className="text-xs">{rand(r.csdg.achieved)} ({pct(r.csdg.progress)})</div><Progress value={r.csdg.progress} label={`CSDG achieved ${Math.round(r.csdg.progress * 100)}% of target`} tone={r.csdg.status === "BEHIND" ? "red" : r.csdg.status === "AT_RISK" ? "amber" : "green"} /></td>
               <td><CsdgStatus status={r.csdg.status} /></td>
               {r.checks.map((c) => <td key={c.key} className="text-center" title={`${c.label}: ${c.detail}`}><CheckIcon status={c.status} /></td>)}
               <td className="font-bold">{pct(r.score)}</td>

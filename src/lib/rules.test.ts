@@ -6,7 +6,10 @@ import { computeCsdg } from "./csdg";
 import { duplicateForCaller, learnerListScope, registrationMentorId, vacancyListScope } from "./guards";
 import { formatLearnerNumber, isLearnerNumberConflict } from "./learner-number";
 import { Prisma } from "@prisma/client";
-import { parseHours } from "./hours-input";
+import { dayWindow, fitsInDay, maxDailyHours, parseHours } from "./hours-input";
+import { demoOtpDecision, otpIpCap, otpIssueCap, OTP_MAX_ISSUES } from "./demo-otp";
+import { classify } from "../../prisma/seed/classify";
+import { sampleSummary, SAMPLE_CONTRACTOR_IDS } from "./cidb-verify";
 import { matchVacancy } from "./matching";
 import { activeLearnerKey } from "./placement";
 import { checkSaId, ageBandFor } from "./said";
@@ -15,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertNoDuplicateEnvKeys } from "./env-file.mjs";
 import { refuseDemoWipe } from "../../prisma/seed/guard";
-import { DEMO_SESSION_SECRET, isDemoEnabled, revealOtpCode, sessionCookieSecure, sessionSecret } from "./session-token";
+import { demoGateMatches, demoGateStrong, demoState, DEMO_SESSION_SECRET, isDemoEnabled, revealOtpCode, sessionCookieSecure, sessionSecret } from "./session-token";
 import { signOffDigest } from "./signoff";
 import { allowRate, resetRateLimit, sameOrigin } from "./rate-limit";
 import { clearRegisterCache, findContractorByCrs, gradeLabel, listContractors, toSummary, type CidbContractor } from "./integrations/cidb-register";
@@ -218,9 +221,9 @@ test("demo door, OTP preview, and hosted cookies stay separate", () => {
   assert.equal(isDemoEnabled(), false);
   assert.equal(revealOtpCode(), false);
   assert.equal(sessionCookieSecure(), true);
+  // Allowlisted sample contacts no longer bypass this check; lib/demo-otp.ts decides them behind the /demo gate.
   process.env.OTP_DEMO_ALLOWLIST = "*.demo";
-  assert.equal(revealOtpCode("thando@learner.demo"), true);
-  assert.equal(revealOtpCode("+27821234567"), false);
+  assert.equal(revealOtpCode(), false);
   restore();
 });
 
@@ -472,4 +475,90 @@ test("cidb register lookup needs an exact CRS match, retries a 5xx and falls bac
   const list = await listContractors({ pageNumber: 1, pageSize: 5 }, down, { CIDB_REGISTER_MODE: "mock" } as unknown as NodeJS.ProcessEnv);
   assert.equal(list.source, "mock");
   assert.equal(list.data.items.length, 5);
+});
+
+const E = (o: Record<string, string>) => o as unknown as NodeJS.ProcessEnv;
+
+test("demo OTP codes: admin never, real accounts never, sample people only behind the gate", () => {
+  const env = E({ OTP_DEMO_ALLOWLIST: "*.demo" });
+  const learner = { role: "LEARNER", demoPersona: true };
+  // Gate closed: no code, even for a sample learner.
+  assert.deepEqual(demoOtpDecision({ contact: "thando@learner.demo", gateOpen: false, user: learner, env }), { show: false, demoContact: true, reason: "gate-closed" });
+  // Gate open: sample learner and a brand-new sample registration get a code.
+  assert.equal(demoOtpDecision({ contact: "thando@learner.demo", gateOpen: true, user: learner, env }).show, true);
+  assert.equal(demoOtpDecision({ contact: "new.person@learner.demo", gateOpen: true, user: null, env }).show, true);
+  // Admin sample account: never a code on screen, even with the gate open.
+  const admin = demoOtpDecision({ contact: "admin@cidb.demo", gateOpen: true, user: { role: "ADMIN", demoPersona: true }, env });
+  assert.deepEqual(admin, { show: false, demoContact: true, reason: "privileged" });
+  // Extra privileged roles can be denied by env.
+  const strict = E({ ...env, OTP_DEMO_DENY_ROLES: "ADMIN,PARTNER" });
+  assert.equal(demoOtpDecision({ contact: "tut@partner.demo", gateOpen: true, user: { role: "PARTNER", demoPersona: true }, env: strict }).show, false);
+  // A real account whose address happens to match the allowlist is treated as a normal account.
+  assert.deepEqual(demoOtpDecision({ contact: "someone@company.demo", gateOpen: true, user: { role: "LEARNER", demoPersona: false }, env }), { show: false, demoContact: false, reason: "real-account" });
+  // Not allowlisted: normal flow.
+  assert.equal(demoOtpDecision({ contact: "person@gmail.com", gateOpen: true, user: null, env }).show, false);
+  assert.equal(demoOtpDecision({ contact: "thando@learner.demo", gateOpen: true, user: learner, env: E({}) }).show, false);
+});
+
+test("OTP caps: shared sample logins get room, real accounts keep the strict limit", () => {
+  assert.equal(otpIssueCap(false, E({ OTP_DEMO_MAX_ISSUES: "100" })), OTP_MAX_ISSUES);
+  assert.equal(otpIssueCap(true, E({})), 30);
+  assert.equal(otpIssueCap(true, E({ OTP_DEMO_MAX_ISSUES: "60" })), 60);
+  assert.equal(otpIssueCap(true, E({ OTP_DEMO_MAX_ISSUES: "2" })), 30);
+  assert.equal(otpIpCap(false), 5);
+  assert.ok(otpIpCap(true) > otpIpCap(false));
+});
+
+test("demo passphrase: long enough on Vercel, constant-time match, friendly states", () => {
+  const sample = "sample-room-phrase-for-tests";
+  assert.equal(demoGateMatches(sample, sample), true);
+  assert.equal(demoGateMatches(`  ${sample} `, sample), true);
+  assert.equal(demoGateMatches("wrong", sample), false);
+  assert.equal(demoGateMatches("", ""), false);
+  assert.equal(demoGateStrong(E({ DEMO_GATE: "short1" })), false);
+  assert.equal(demoGateStrong(E({ DEMO_GATE: sample })), true);
+  assert.equal(demoGateStrong(E({ DEMO_GATE: "eightchr", DEMO_GATE_MIN_LENGTH: "8" })), true);
+  assert.equal(demoGateStrong(E({ DEMO_GATE: "seven77", DEMO_GATE_MIN_LENGTH: "4" })), false);
+  assert.equal(demoState(E({ VERCEL: "1" })), "not-ready");
+  assert.equal(demoState(E({ VERCEL: "1", DEMO_GATE: "short1" })), "not-ready");
+  assert.equal(demoState(E({ VERCEL: "1", DEMO_GATE: sample })), "open");
+  assert.equal(demoState(E({ DEMO_ENABLED: "false" })), "off");
+  assert.equal(demoState(E({})), "open");
+});
+
+test("daily hours cap: one day holds one long shift", () => {
+  assert.equal(maxDailyHours(E({})), 14);
+  assert.equal(maxDailyHours(E({ LOGBOOK_MAX_DAILY_HOURS: "12" })), 12);
+  assert.equal(maxDailyHours(E({ LOGBOOK_MAX_DAILY_HOURS: "30" })), 14);
+  assert.equal(maxDailyHours(E({ LOGBOOK_MAX_DAILY_HOURS: "4" })), 14);
+  assert.equal(parseHours(14, 14), 14);
+  assert.equal(parseHours(15, 14), null);
+  assert.equal(parseHours(30, 14), null);
+  assert.equal(parseHours(168, 24), null);
+  assert.equal(parseHours(20, 24), 20);
+  assert.equal(fitsInDay(8, 6, 14), true);
+  assert.equal(fitsInDay(8, 6.5, 14), false);
+  const w = dayWindow(new Date("2026-11-30T04:00:00.000Z"));
+  assert.equal(w.gte.toISOString(), "2026-11-30T00:00:00.000Z");
+  assert.equal(w.lt.toISOString(), "2026-12-01T00:00:00.000Z");
+});
+
+test("CRS check: sample contractors get a readable DEMO result, not an error", () => {
+  assert.ok(SAMPLE_CONTRACTOR_IDS.has("c-ubuntu"));
+  const s = sampleSummary({ id: "c-ubuntu", name: "Ubuntu Build", crsNumber: "CRS-0001", cidbGrade: "7GB PE", province: "Limpopo" });
+  assert.equal(s.highestGrade, 7);
+  assert.equal(s.potentiallyEmerging, true);
+  assert.deepEqual(s.grades.map((g) => g.classOfWorks), ["GB"]);
+  assert.match(s.status, /Sample/);
+});
+
+test("hosted reseed only replaces sample or erased people", () => {
+  const base = { name: "X", learnerNumber: null, role: "LEARNER", demoPersona: false };
+  assert.equal(classify({ ...base, id: "u-thando", email: null, phone: null }), "sample");
+  assert.equal(classify({ ...base, id: "ck1", email: "new@learner.demo", phone: null }), "sample");
+  assert.equal(classify({ ...base, id: "ck2", email: null, phone: "+27710000005" }), "sample");
+  assert.equal(classify({ ...base, id: "ck3", email: null, phone: null, name: "Erased learner" }), "erased");
+  assert.equal(classify({ ...base, id: "ck4", email: "real.person@gmail.com", phone: null }), "real");
+  assert.equal(classify({ ...base, id: "ck5", email: null, phone: "+27831234567" }), "real");
+  assert.equal(classify({ ...base, id: "ck6", email: "x@gmail.com", phone: null, demoPersona: true }), "sample");
 });

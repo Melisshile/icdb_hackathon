@@ -148,13 +148,54 @@ test("auth, profile, vacancy and sign-out routes", async () => {
   delete process.env.OTP_WEBHOOK_URL;
   calls.length = 0;
 
+  // Hosted sample codes (fix 2): only behind the /demo passphrase, never for admin or real accounts, no "exists" signal.
   process.env.OTP_DEMO_ALLOWLIST = "*.demo";
-  const allowed = await otp(new Request("http://localhost/api/auth/otp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contact: "thando@learner.demo" }) }));
-  const allowedBody = (await allowed.json()) as { demoCode?: string };
+  process.env.DEMO_GATE = "route-test-room-phrase"; // test-only value, not the real passphrase
+  const { demoGateToken, DEMO_GATE_COOKIE } = await import("./session-token");
+  const gateCookie = `${DEMO_GATE_COOKIE}=${demoGateToken()}`;
+  const sampleLearner = await prisma.user.upsert({ where: { email: "route-sample@learner.demo" }, create: { name: "Route Sample", email: "route-sample@learner.demo", role: "LEARNER", demoPersona: true }, update: { demoPersona: true, role: "LEARNER" } });
+  await prisma.user.upsert({ where: { email: "route-admin@cidb.demo" }, create: { name: "Route Admin", email: "route-admin@cidb.demo", role: "ADMIN", demoPersona: true }, update: { demoPersona: true, role: "ADMIN" } });
+  await prisma.user.upsert({ where: { email: "route-real@company.demo" }, create: { name: "Route Real", email: "route-real@company.demo", role: "LEARNER", demoPersona: false }, update: { demoPersona: false } });
+  const testContacts = ["route-sample@learner.demo", "route-admin@cidb.demo", "route-real@company.demo", "route-new@learner.demo"];
+  await prisma.otpChallenge.deleteMany({ where: { contact: { in: testContacts } } });
+  let ip = 10;
+  const ask = (contact: string, cookieHeader?: string) =>
+    otp(new Request("http://localhost/api/auth/otp", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": `203.0.113.${ip++}`, ...(cookieHeader ? { cookie: cookieHeader } : {}) }, body: JSON.stringify({ contact }) }));
+
+  const noGate = await ask("route-sample@learner.demo");
+  const noGateBody = (await noGate.json()) as Record<string, unknown>;
+  assert.equal(noGate.status, 403);
+  assert.equal(noGateBody.demoCode, undefined);
+
+  const allowed = await ask("route-sample@learner.demo", gateCookie);
+  const allowedBody = (await allowed.json()) as Record<string, unknown>;
   assert.equal(allowed.status, 200);
-  assert.match(allowedBody.demoCode ?? "", /^\d{6}$/);
+  assert.match(String(allowedBody.demoCode ?? ""), /^\d{6}$/);
+  assert.equal("exists" in allowedBody, false);
+
+  const fresh = await ask("route-new@learner.demo", gateCookie);
+  const freshBody = (await fresh.json()) as Record<string, unknown>;
+  assert.equal(fresh.status, 200);
+  assert.equal("exists" in freshBody, false);
+
+  const adminTry = await ask("route-admin@cidb.demo", gateCookie);
+  const adminBody = (await adminTry.json()) as Record<string, unknown>;
+  assert.equal(adminTry.status, 403);
+  assert.equal(adminBody.demoCode, undefined);
+
+  const realTry = await ask("route-real@company.demo", gateCookie);
+  const realBody = (await realTry.json()) as Record<string, unknown>;
+  assert.equal(realBody.demoCode, undefined);
+  assert.notEqual(realTry.status, 200);
   assert.equal(calls.length, 0);
+
+  // Shared sample login: more than the strict 5 codes per 10 minutes still works behind the gate.
+  for (let i = 0; i < 6; i++) assert.equal((await ask("route-sample@learner.demo", gateCookie)).status, 200);
+  await prisma.otpChallenge.deleteMany({ where: { contact: { in: testContacts } } });
+  await prisma.user.deleteMany({ where: { email: { in: ["route-sample@learner.demo", "route-admin@cidb.demo", "route-real@company.demo", "route-new@learner.demo"] } } });
+  void sampleLearner;
   delete process.env.OTP_DEMO_ALLOWLIST;
+  delete process.env.DEMO_GATE;
 
   const hostedDemo = await demoLogin(new Request("http://localhost/api/auth/demo-login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: "u-admin" }) }));
   assert.equal(hostedDemo.status, 403);

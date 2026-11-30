@@ -11,10 +11,11 @@ import { registrationMentorId } from "@/lib/guards";
 import { ageBandFor, checkSaId, hashId, maskId } from "@/lib/said";
 import { crossBorderConsentRequired } from "@/lib/residency";
 import { notify } from "@/lib/notify";
+import { defaultMentorId, findMentorByContact } from "@/lib/mentor-link";
 
 type Body = {
   contact?: string; code?: string; learnerType?: string; firstName?: string; surname?: string; discipline?: string; level?: string; province?: string;
-  municipality?: string; institutionId?: string; gender?: string; idNumber?: string; consents?: Record<string, boolean>; startedAt?: number; mentorId?: string; guardianConsent?: boolean; crossBorderConsent?: boolean;
+  municipality?: string; institutionId?: string; gender?: string; idNumber?: string; consents?: Record<string, boolean>; startedAt?: number; mentorId?: string; mentorContact?: string; guardianConsent?: boolean; crossBorderConsent?: boolean;
 };
 
 function templateFor(type: string, discipline: string, level?: string): string | null {
@@ -84,6 +85,14 @@ export const POST = handle(async (req: Request) => {
     requestedIsMentor: requestedMentor?.role === "MENTOR",
   });
   if (mentorId === "invalid") throw new ApiError(422, "Choose a mentor account.");
+  // Self-registration: link the mentor the learner named (by phone or email), else the optional default mentor.
+  let linkedMentorId: string | null = mentorId;
+  let mentorVia: string | null = mentorId ? "assisted" : null;
+  if (!assisted && !linkedMentorId) {
+    const named = await findMentorByContact(b.mentorContact);
+    if (named) { linkedMentorId = named.id; mentorVia = "named"; }
+    else { linkedMentorId = await defaultMentorId(); mentorVia = linkedMentorId ? "default" : null; }
+  }
   const user = await withLearnerNumber((learnerNumber) => prisma.user.create({
     data: {
       role: "LEARNER",
@@ -103,7 +112,7 @@ export const POST = handle(async (req: Request) => {
       ageBand,
       institutionId,
       templateId,
-      mentorId,
+      mentorId: linkedMentorId,
       professionalBodyId: learnerType === "CANDIDATE" ? (discipline === "Quantity Surveying" ? "p-sacqsp" : discipline === "Construction Management" ? "p-sacpcmp" : "p-ecsa") : null,
       registeredVia: assisted ? "ASSISTED" : "SELF",
       eligibilityStatus: eligibility,
@@ -126,7 +135,8 @@ export const POST = handle(async (req: Request) => {
   }
   if (user.mentorId) await notify(prisma, user.mentorId, `${user.name} registered and linked to you as mentor.`, `/learners/${user.id}`);
 
-  const res = NextResponse.json({ ok: true, userId: user.id, learnerNumber: user.learnerNumber, assisted, home: assisted ? `/learners/${user.id}` : "/home?welcome=1" });
+  const mentorNote = (b.mentorContact ?? "").trim() && mentorVia !== "named" ? "mentor-not-found" : null;
+  const res = NextResponse.json({ ok: true, userId: user.id, learnerNumber: user.learnerNumber, assisted, mentorLinked: !!user.mentorId, mentorVia, mentorNote, home: assisted ? `/learners/${user.id}` : "/home?welcome=1" });
   if (!assisted) res.cookies.set(SESSION_COOKIE, createSessionToken(user.id, user.sessionEpoch), sessionCookieOptions);
   return res;
 });

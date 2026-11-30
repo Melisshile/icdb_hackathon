@@ -162,6 +162,9 @@ export async function seedDemo(client: PrismaClient) {
   const partnerTut = await prisma.user.create({ data: { id: "u-partner-tut", role: "PARTNER", name: "Dr Refilwe Molefe", title: "WIL Coordinator, TUT", email: "wil@tut.demo", partnerId: "p-tut", eligibilityStatus: "VERIFIED", registeredVia: "SEED" } });
   await prisma.user.create({ data: { id: "u-partner-sacqsp", role: "PARTNER", name: "Lindiwe Zulu", title: "Registrations Officer, SACQSP", email: "registrations@sacqsp.demo", partnerId: "p-sacqsp", eligibilityStatus: "VERIFIED", registeredVia: "SEED" } });
 
+  // Mark sample people as soon as they exist: if the seed stops half-way (e.g. a dropped remote connection),
+  // the next run still sees them as sample personas and may replace them, instead of refusing as "real registrations".
+  await prisma.user.updateMany({ where: { demoPersona: false }, data: { demoPersona: true } });
   // ---------- Learners ----------
   type L = {
     id: string; first: string; surname: string; gender: "Male" | "Female"; equity: string; type: string; discipline: string; level: string; qualification: string;
@@ -260,6 +263,9 @@ export async function seedDemo(client: PrismaClient) {
     });
   }
 
+  // Mark sample people as soon as they exist: if the seed stops half-way (e.g. a dropped remote connection),
+  // the next run still sees them as sample personas and may replace them, instead of refusing as "real registrations".
+  await prisma.user.updateMany({ where: { demoPersona: false }, data: { demoPersona: true } });
   // ---------- Logbook entries, evidence, sign-offs ----------
   const ACTIVITIES: Record<string, Record<string, string[]>> = {
     "t-sacqsp": {

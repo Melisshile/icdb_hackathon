@@ -12,8 +12,10 @@ export const POST = handle(async (req: Request) => {
   const contractorId = u.role === "ADMIN" ? str(b.contractorId, "contractorId", { max: 64 }) : u.contractorId;
   if (!contractorId) throw new ApiError(403, "Your account is not linked to a contractor.");
   try {
+    // Every definite answer (verified, sample, not on the register, invalid number) is a 200 with a readable message.
+    // The screen shows `message`; `status` and `tone` say how to colour it.
     const r = await verifyContractor(contractorId, u.id);
-    return ok(r, r.status === "VERIFIED" || r.status === "DEMO" ? 200 : 422);
+    return ok(r);
   } catch (e) {
     if (e instanceof RegisterError) throw new ApiError(e.status, e.message);
     throw e;

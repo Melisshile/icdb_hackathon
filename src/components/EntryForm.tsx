@@ -8,7 +8,7 @@ import { copyFor, type Locale } from "@/i18n/messages";
 
 type Outcome = { code: string; title: string; targetHours: number; activities?: { code: string; title: string; group?: string }[]; minActivities?: number };
 
-export function EntryForm({ outcomes, guidance, projects, locale = "en" }: { outcomes: Outcome[]; guidance: string; projects: { id: string; name: string; active: boolean }[]; locale?: Locale }) {
+export function EntryForm({ outcomes, guidance, projects, locale = "en", maxHours = 14 }: { outcomes: Outcome[]; guidance: string; projects: { id: string; name: string; active: boolean }[]; locale?: Locale; maxHours?: number }) {
   const c = copyFor(locale);
   const router = useRouter();
   const today = new Date().toISOString().slice(0, 10);
@@ -36,7 +36,7 @@ export function EntryForm({ outcomes, guidance, projects, locale = "en" }: { out
     if (!outcome) return setErr("Choose which outcome this work counts towards.");
     const chosen = outcomes.find((o) => o.code === outcome);
     if (chosen?.minActivities && chosen.activities?.length && !activityCodeIn(activity, chosen)) return setErr("Choose the official activity code from your logbook.");
-    if (!(hrs >= 0.5 && hrs <= 168)) return setErr("Hours must be between 0.5 and 168.");
+    if (!(hrs >= 0.5 && hrs <= maxHours)) return setErr(`Hours must be between 0.5 and ${maxHours} for one day.`);
     const clientRef = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const payload = { date, activity, outcomeCode: outcome, hours: hrs, notes, projectId, clientRef };
     const saveOffline = () => {
@@ -90,7 +90,7 @@ export function EntryForm({ outcomes, guidance, projects, locale = "en" }: { out
             <div className="flex items-center gap-1">
               <button type="button" className="btn-outline px-3" onClick={() => setHrs(Math.max(0.5, hrs - 0.5))} aria-label={c.lessHours}><Minus size={16} /></button>
               <input className="input text-center font-bold" inputMode="decimal" value={hrs} onChange={(e) => setHrs(Number(e.target.value) || 0)} aria-label={c.hours} />
-              <button type="button" className="btn-outline px-3" onClick={() => setHrs(Math.min(168, hrs + 0.5))} aria-label={c.moreHours}><Plus size={16} /></button>
+              <button type="button" className="btn-outline px-3" onClick={() => setHrs(Math.min(maxHours, hrs + 0.5))} aria-label={c.moreHours}><Plus size={16} /></button>
             </div>
           </div>
         </div>

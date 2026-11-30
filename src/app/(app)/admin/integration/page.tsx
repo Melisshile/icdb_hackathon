@@ -20,11 +20,14 @@ function pretty(s: string) {
 
 export default async function Integration() {
   await requireUser(["ADMIN"]);
-  const [events, records, consented, failed, queued, proven] = await Promise.all([
+  const [events, records, consented, failed, failedRegister, failedOtp, queued, proven] = await Promise.all([
     prisma.integrationEvent.findMany({ orderBy: { createdAt: "desc" }, take: 25, include: { user: { select: { id: true, name: true, learnerNumber: true } } } }),
     prisma.bnlMockRecord.count(),
     prisma.consent.findMany({ where: { partnerId: BNL_PARTNER_ID, status: "GIVEN" }, include: { user: { select: { id: true, name: true, learnerNumber: true } } }, take: 50 }),
-    prisma.integrationEvent.count({ where: { status: "FAILED" } }),
+    // Only CBE BNL calls count here. cidb register look-ups and code deliveries have their own counters.
+    prisma.integrationEvent.count({ where: { system: "CBE_BNL", status: "FAILED" } }),
+    prisma.integrationEvent.count({ where: { system: "CIDB_RCD", status: "FAILED" } }),
+    prisma.integrationEvent.count({ where: { system: "OTP", status: "FAILED" } }),
     prisma.outboxMessage.findMany({ where: { system: "CBE_BNL" }, orderBy: { createdAt: "desc" }, take: 20 }),
     prisma.integrationEvent.findFirst({ where: { system: "OTP", operation: "PROVEN", status: "ACCEPTED" }, orderBy: { createdAt: "desc" } }),
   ]);
@@ -38,8 +41,9 @@ export default async function Integration() {
         <Stat label="Endpoint" value={external ? "External" : "Built-in mock"} hint={external ? "BNL_API_URL is set" : "/api/mock/bnl/v1"} />
         <Stat label="Learners consented" value={consented.length} tone="green" />
         <Stat label="Records held by BNL" value={records} tone="gold" />
-        <Stat label="Failed calls" value={failed} tone={failed ? "red" : "green"} />
+        <Stat label="Failed BNL calls" value={failed} tone={failed ? "red" : "green"} hint="CBE BNL only" />
       </div>
+      <p className="text-xs text-slate-600">Other systems: cidb register look-ups failed {failedRegister} - code deliveries failed {failedOtp}.</p>
       <Card title="Consented learners">
         <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {consented.map((c) => <li key={c.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2"><Link className="truncate font-semibold hover:underline" href={`/learners/${c.userId}`}>{c.user.name}</Link><ActionButton url="/api/integration/bnl/sync" body={{ learnerId: c.userId }} className="btn-outline px-2 py-1 text-xs" done="Synced">Sync</ActionButton></li>)}
@@ -52,7 +56,7 @@ export default async function Integration() {
           {contractors.map((c) => (
             <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span className="min-w-0"><b className="text-navy-900">{c.name}</b> <span className="font-mono text-xs text-slate-500">CRS {c.crsNumber}</span><span className="block text-xs text-slate-500">{c.registerCheckedAt ? `${c.registerStatus ?? ""}${c.registerDesignation ? ` - ${c.registerDesignation}` : ""} - checked ${fmtDateTime(c.registerCheckedAt)} (${c.registerSource})` : `Grade on file ${c.cidbGrade} - not checked yet`}</span></span>
-              <ActionButton url="/api/integration/cidb/verify" body={{ contractorId: c.id }} className="btn-outline px-2 py-1 text-xs" done="Checked">Check register</ActionButton>
+              <ActionButton url="/api/integration/cidb/verify" body={{ contractorId: c.id }} className="btn-outline px-2 py-1 text-xs" done="Checked" busyLabel="Checking...">Check register</ActionButton>
             </li>
           ))}
         </ul>

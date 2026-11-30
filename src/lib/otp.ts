@@ -2,9 +2,9 @@ import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { prisma } from "./db";
 import { ApiError } from "./auth";
 import { sessionSecret } from "./session-token";
+import { OTP_MAX_ISSUES } from "./demo-otp";
 
 const OTP_WINDOW_MS = 10 * 60 * 1000;
-const MAX_ISSUES = 5;
 const MAX_ATTEMPTS = 5;
 
 export function normaliseContact(raw: string): { kind: "email" | "phone"; value: string } {
@@ -31,11 +31,14 @@ function sameHash(stored: string, computed: string): boolean {
   return timingSafeEqual(a, b);
 }
 
-/** Counts stored codes only. A failed send must not call storeOtp, so it does not use up the quota. */
-export async function assertOtpQuota(contact: string) {
+/**
+ * Counts stored codes only. A failed send must not call storeOtp, so it does not use up the quota.
+ * maxIssues defaults to 5 per 10 minutes; only shared sample logins behind the /demo gate get more (lib/demo-otp.ts).
+ */
+export async function assertOtpQuota(contact: string, maxIssues = OTP_MAX_ISSUES) {
   const since = new Date(Date.now() - OTP_WINDOW_MS);
   const recent = await prisma.otpChallenge.count({ where: { contact, createdAt: { gt: since } } });
-  if (recent >= MAX_ISSUES) throw new ApiError(429, "Too many codes. Wait a few minutes and try again.");
+  if (recent >= maxIssues) throw new ApiError(429, "Too many codes. Wait a few minutes and try again.");
 }
 
 export function createOtpCode(): string {

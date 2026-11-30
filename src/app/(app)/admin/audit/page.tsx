@@ -26,7 +26,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         <label className="text-xs font-semibold text-slate-600">Action<select name="action" defaultValue={action ?? ""} className="input mt-0.5 py-1.5 text-sm"><option value="">All actions</option>{actions.map((a) => <option key={a.action} value={a.action}>{a.action} ({a._count})</option>)}</select></label>
         <button className="btn-primary">Filter</button>
       </form>
-      <div className="card overflow-x-auto p-0">
+      <div className="card overflow-x-auto p-0" tabIndex={0} role="region" aria-label="Audit trail table (scrolls sideways)">
         <table className="tbl text-xs"><thead><tr><th>#</th><th>When (SAST)</th><th>Actor</th><th>Action</th><th>Entity</th><th>Detail</th><th>Hash</th></tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.id}><td>{r.seq}</td><td className="whitespace-nowrap">{fmtDateTime(r.createdAt)}</td><td>{r.actor ? <>{r.actor.name} <Badge>{r.actor.role.toLowerCase()}</Badge></> : "system"}</td><td className="font-semibold">{r.action}</td><td>{r.entityType}</td><td className="max-w-72 truncate font-mono" title={r.detail}>{r.detail}</td><td className="font-mono text-slate-500" title={r.hash}>{r.hash.slice(0, 10)}</td></tr>

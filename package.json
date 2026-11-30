@@ -18,6 +18,7 @@
     "seed": "tsx prisma/seed/index.ts",
     "seed:reference": "tsx prisma/seed/index.ts --reference",
     "seed:demo": "tsx prisma/seed/index.ts --demo",
+    "reseed:live": "node scripts/reseed-live-demo.mjs",
     "setup": "node scripts/ensure-env.mjs && node scripts/prepare-prisma.mjs && prisma generate && prisma db push && tsx prisma/seed/index.ts",
     "demo": "npm run setup && npm run build && npm run start"
   },

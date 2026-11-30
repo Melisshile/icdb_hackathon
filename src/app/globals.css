@@ -10,6 +10,9 @@
   --color-gold-400: #ffc533;
   --color-gold-500: #f2a900;
   --color-gold-600: #c98a00;
+  --color-gold-700: #8a5c00; /* text on white: 5.8:1 */
+  /* WCAG AA: Tailwind's slate-500 (#62748e) is 4.35:1 on slate-100. This one is 5.2:1 on slate-100, 4.6:1 on slate-200. */
+  --color-slate-500: #576880;
   --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 

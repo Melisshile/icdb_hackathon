@@ -21,7 +21,7 @@ export function RegisterWizard(p: Props) {
   const [contact, setContact] = useState("");
   const [code, setCode] = useState("");
   const [otp, setOtp] = useState<{ demoCode?: string; message: string } | null>(null);
-  const [f, setF] = useState({ firstName: "", surname: "", discipline: "", level: "", province: "", municipality: "", institutionId: "", gender: "", idNumber: "", guardianConsent: false });
+  const [f, setF] = useState({ firstName: "", surname: "", discipline: "", level: "", province: "", municipality: "", institutionId: "", gender: "", idNumber: "", guardianConsent: false, mentorContact: "" });
   const [consents, setConsents] = useState<Record<string, boolean>>({});
   const [crossBorderConsent, setCrossBorderConsent] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -49,7 +49,6 @@ export function RegisterWizard(p: Props) {
     const d = await res.json();
     setBusy(false);
     if (!res.ok) return setErr(d.error);
-    if (d.exists) return setErr(c.already);
     setOtp(d);
   }
 
@@ -60,6 +59,7 @@ export function RegisterWizard(p: Props) {
     const res = await fetch("/api/auth/register", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contact, code, learnerType: type, ...f, consents, startedAt, crossBorderConsent }) });
     const d = await res.json();
     setBusy(false);
+    if (res.status === 409) return setErr(c.already);
     if (!res.ok) return setErr(d.error);
     setDone(d);
     setTimeout(() => (window.location.href = d.home), 1600);
@@ -151,6 +151,13 @@ export function RegisterWizard(p: Props) {
             </div>
             {type !== "CANDIDATE" && (
               <div><label className="label" htmlFor="inst">{c.college}</label><select id="inst" className="input" value={f.institutionId} onChange={(e) => setF({ ...f, institutionId: e.target.value })}><option value="">{c.notListed}</option>{p.institutions.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</select></div>
+            )}
+            {!p.assisted && (
+              <div>
+                <label className="label" htmlFor="mentor">Mentor or site supervisor (optional)</label>
+                <input id="mentor" className="input" inputMode="email" autoComplete="off" placeholder="Their cellphone or email" value={f.mentorContact} onChange={(e) => setF({ ...f, mentorContact: e.target.value })} aria-describedby="mentor-help" />
+                <p id="mentor-help" className="mt-1 text-xs text-slate-600">If they already use the LMS as a mentor, your entries go straight to them for sign-off. You can add them later too.</p>
+              </div>
             )}
             <details className="rounded-xl border border-slate-200 p-3">
               <summary className="cursor-pointer text-sm font-semibold text-navy-900">{c.idSummary}</summary>

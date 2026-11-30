@@ -4,7 +4,7 @@ import { useState } from "react";
 export function OtpLogin() {
   const [contact, setContact] = useState("");
   const [code, setCode] = useState("");
-  const [sent, setSent] = useState<{ demoCode?: string; message: string; exists: boolean } | null>(null);
+  const [sent, setSent] = useState<{ demoCode?: string; message: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -16,7 +16,6 @@ export function OtpLogin() {
     const d = await res.json();
     setBusy(false);
     if (!res.ok) return setErr(d.error);
-    if (!d.exists) return setErr("No account for that phone or email yet - please register first.");
     setSent(d);
   }
   async function verify(e: React.FormEvent) {
@@ -32,7 +31,7 @@ export function OtpLogin() {
   return !sent ? (
     <form onSubmit={send} className="space-y-3">
       <label className="label" htmlFor="contact">Cellphone number or email</label>
-      <input id="contact" className="input" inputMode="email" autoComplete="username" placeholder="071 000 0001 or thando@learner.demo" value={contact} onChange={(e) => setContact(e.target.value)} required />
+      <input id="contact" className="input" inputMode="email" autoComplete="username" placeholder="071 234 5678 or name@email.com" value={contact} onChange={(e) => setContact(e.target.value)} required />
       {err && <p className="text-sm font-semibold text-red-700" role="alert">{err}</p>}
       <button className="btn-primary w-full" disabled={busy}>{busy ? "Sending..." : "Send me a code"}</button>
     </form>

@@ -4,7 +4,7 @@ import { ok, readJson, str } from "@/lib/http";
 import { canViewLearner } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import { notify } from "@/lib/notify";
-import { parseHours } from "@/lib/hours-input";
+import { dayWindow, fitsInDay, hoursError, maxDailyHours, parseHours } from "@/lib/hours-input";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -24,8 +24,15 @@ export const PATCH = handle(async (req: Request, ctx: Ctx) => {
   if (!entry || entry.learnerId !== u.id) throw new ApiError(404, "Entry not found.");
   if (entry.status !== "REVISION") throw new ApiError(409, "Only entries with requested changes can be edited.");
   const b = await readJson<{ activity?: string; hours?: number; notes?: string }>(req);
-  const hours = b.hours != null ? parseHours(Number(b.hours)) : entry.hours;
-  if (hours == null) throw new ApiError(422, "Hours must be between 0.5 and 168.");
+  const maxHours = maxDailyHours();
+  // Only a changed value is checked, so an older entry recorded before the daily cap can still be fixed and resubmitted.
+  const changed = b.hours != null && Number(b.hours) !== entry.hours;
+  const hours = changed ? parseHours(Number(b.hours), maxHours) : entry.hours;
+  if (hours == null) throw new ApiError(422, hoursError(maxHours));
+  if (changed) {
+    const sameDay = await prisma.logbookEntry.aggregate({ where: { learnerId: u.id, id: { not: id }, date: dayWindow(entry.date), status: { not: "REJECTED" } }, _sum: { hours: true } });
+    if (!fitsInDay(sameDay._sum.hours ?? 0, hours, maxHours)) throw new ApiError(422, `That day already has ${sameDay._sum.hours ?? 0} h. One day can hold at most ${maxHours} h.`);
+  }
   const updated = await prisma.logbookEntry.update({
     where: { id },
     data: { activity: b.activity ? str(b.activity, "Activity", { max: 400 }) : entry.activity, hours, notes: b.notes != null ? str(b.notes, "Notes", { required: false, max: 1000 }) : entry.notes, status: "PENDING", submittedAt: new Date() },

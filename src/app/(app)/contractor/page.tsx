@@ -19,8 +19,8 @@ export default async function ContractorHome() {
       <PageHeader title="BUILD compliance" subtitle={`${u.contractor?.name ?? ""} - cidb grade ${u.contractor?.cidbGrade ?? ""} - CRS ${u.contractor?.crsNumber ?? ""}`} actions={<Link href="/forms" className="btn-outline"><FileText size={16} /> cidb forms</Link>} />
       <Card title="cidb Register of Contractors">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>{u.contractor?.registerCheckedAt ? <><Badge tone={u.contractor.registerSource === "mock" ? "slate" : /active/i.test(u.contractor.registerStatus ?? "") ? "green" : "amber"}>{u.contractor.registerStatus}</Badge> <span className="ml-1">{u.contractor.registerDesignation ?? ""}</span><span className="block text-xs text-slate-500">Checked {fmtDateTime(u.contractor.registerCheckedAt)}</span></> : <span className="text-slate-600">Your grading has not been checked against the cidb register yet.</span>}</span>
-          <ActionButton url="/api/integration/cidb/verify" className="btn-outline" done="Register checked">Check my cidb registration</ActionButton>
+          <span>{u.contractor?.registerCheckedAt ? <><Badge tone={u.contractor.registerSource === "mock" || u.contractor.registerSource === "sample" ? "slate" : /active/i.test(u.contractor.registerStatus ?? "") ? "green" : "amber"}>{u.contractor.registerStatus}</Badge> <span className="ml-1">{u.contractor.registerDesignation ?? ""}</span><span className="block text-xs text-slate-500">Checked {fmtDateTime(u.contractor.registerCheckedAt)}</span></> : <span className="text-slate-600">Your grading has not been checked against the cidb register yet.</span>}</span>
+          <ActionButton url="/api/integration/cidb/verify" className="btn-outline" done="Register checked" busyLabel="Checking the cidb register (up to 15 s)...">Check my cidb registration</ActionButton>
         </div>
       </Card>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -40,7 +40,7 @@ export default async function ContractorHome() {
             <Link href={`/projects/${r.project.id}`} className="card block p-4 hover:border-navy-700">
               <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h2 className="font-bold text-navy-900">{r.project.name}</h2><p className="text-xs text-slate-500">{r.project.contractNumber} - {CLASS_OF_WORKS[r.project.classOfWorks]?.label} - {rand(r.project.contractValue)}</p></div><CsdgStatus status={r.csdg.status} /></div>
               <div className="mt-3 flex justify-between text-xs"><span>CSDG {rand(r.csdg.achieved)} of {rand(r.csdg.target)}</span><span>{pct(r.csdg.progress)}</span></div>
-              <Progress value={r.csdg.progress} tone={r.csdg.status === "BEHIND" ? "red" : r.csdg.status === "AT_RISK" ? "amber" : "green"} />
+              <Progress value={r.csdg.progress} label={`CSDG achieved ${Math.round(r.csdg.progress * 100)}% of target`} tone={r.csdg.status === "BEHIND" ? "red" : r.csdg.status === "AT_RISK" ? "amber" : "green"} />
               <div className="mt-3 flex flex-wrap gap-1">{r.checks.map((c) => <span key={c.key} title={`${c.label}: ${c.detail}`} className="inline-flex items-center gap-1 rounded-full bg-slate-50 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600"><CheckIcon status={c.status} />{c.key}</span>)}</div>
               <p className="mt-2 text-xs text-slate-500">Compliance {pct(r.score)} - {r.csdg.beneficiaries} learners - status {r.project.status.toLowerCase()}</p>
             </Link>

@@ -7,6 +7,7 @@ import { Card, EntryStatusBadge, Progress, Ring, Badge } from "@/components/ui";
 import { fmtDate, hours } from "@/lib/format";
 import { LEARNER_TYPE_LABEL, type LearnerType } from "@/lib/constants";
 import { Plus, QrCode, ShieldCheck, Briefcase } from "lucide-react";
+import { MentorLinkForm } from "@/components/MentorLinkForm";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const u = await requireUser(["LEARNER"]);
@@ -53,6 +54,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
         </div>
       </Card>
 
+      {!u.mentor && (
+        <Card title="No mentor linked yet">
+          <p className="text-sm text-slate-700">Your entries are saved and will wait until a mentor or site supervisor is linked. Add your mentor&apos;s cellphone or email, or ask your contractor or the cidb team to link you.</p>
+          <MentorLinkForm />
+        </Card>
+      )}
+
       <div className="grid grid-cols-3 gap-2">
         <Link href="/logbook?status=PENDING" className="card p-3"><div className="text-[11px] font-semibold text-slate-500 uppercase">To sign</div><div className="text-lg font-bold text-navy-900">{hours(p.pending)}</div></Link>
         <Link href="/logbook" className="card p-3"><div className="text-[11px] font-semibold text-slate-500 uppercase">Evidence</div><div className="text-lg font-bold text-navy-900">{p.evidence} items</div></Link>
@@ -74,7 +82,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ w
           {p.coverage.map((c) => (
             <li key={c.code}>
               <div className="mb-1 flex justify-between gap-2 text-sm"><span className="truncate"><b className="text-navy-900">{c.code}</b> {c.title}</span><span className="shrink-0 text-slate-500">{Math.round(c.hours)}/{c.targetHours} h{c.activitiesRequired ? ` - ${c.activitiesDone}/${c.activitiesRequired} codes` : ""}</span></div>
-              <Progress value={c.pct} tone={c.pct >= 1 ? "green" : c.pct < 0.34 ? "amber" : "navy"} />
+              <Progress value={c.pct} label={`${c.code} ${c.title}: ${Math.round(c.pct * 100)}% of target hours`} tone={c.pct >= 1 ? "green" : c.pct < 0.34 ? "amber" : "navy"} />
             </li>
           ))}
         </ul>

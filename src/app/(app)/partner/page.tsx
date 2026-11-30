@@ -24,7 +24,7 @@ export default async function PartnerHome() {
         <Stat label="PoE-ready (100% hours)" value={rows.filter((r) => r.p.hoursPct >= 1).length} tone="gold" />
         <Stat label="Withdrawn" value={consents.length - active.length} tone="red" />
       </div>
-      <Card title="Learners" className="overflow-x-auto">
+      <Card title="Learners" className="overflow-x-auto" scrollLabel="Consented learners table (scrolls sideways)">
         {rows.length === 0 ? <Empty>No learner has shared their record with you yet.</Empty> : (
           <table className="tbl"><thead><tr><th>Learner</th><th>Type / discipline</th><th>Mentor</th><th>Verified</th><th>Consent</th><th></th></tr></thead>
             <tbody>{rows.map(({ c, p }) => (
@@ -32,7 +32,7 @@ export default async function PartnerHome() {
                 <td><Link className="font-semibold hover:underline" href={`/learners/${c.userId}`}>{c.user.name}</Link><div className="font-mono text-xs text-slate-500">{c.user.learnerNumber}</div></td>
                 <td>{LEARNER_TYPE_LABEL[c.user.learnerType as LearnerType]}<div className="text-xs text-slate-500">{c.user.discipline}</div></td>
                 <td className="text-xs">{c.user.mentor?.name} {c.user.mentor?.title}</td>
-                <td className="min-w-28"><div className="text-xs">{hours(p.verified)} / {p.required}</div><Progress value={p.hoursPct} /></td>
+                <td className="min-w-28"><div className="text-xs">{hours(p.verified)} / {p.required}</div><Progress value={p.hoursPct} label={`Verified hours ${Math.round(p.hoursPct * 100)}% of ${p.required}`} /></td>
                 <td className="text-xs">{c.givenAt ? fmtDate(c.givenAt) : "-"}<div className="font-mono text-slate-500">{c.receiptNo}</div></td>
                 <td><a className="btn-outline px-2 py-1 text-xs" href={`/api/poe?learnerId=${c.userId}&format=pdf`}>PoE</a></td>
               </tr>

@@ -194,7 +194,8 @@ async function renderPdf(l: PoeData, prog: ReturnType<typeof progressFrom>, json
   ensure(40);
   text("Verified logbook entries", M, 12, bold, navy);
   y -= 16;
-  const cols = [M, M + 58, M + 92, M + 330, M + 370];
+  // Outcome needs ~38 pt in bold 8 pt, so Activity starts 46 pt after it (the header used to overlap).
+  const cols = [M, M + 54, M + 100, M + 332, M + 372];
   const head = () => {
     page.drawRectangle({ x: M - 4, y: y - 3, width: W - 2 * M + 8, height: 14, color: rgb(0.93, 0.95, 0.97) });
     ["Date", "Outcome", "Activity", "Hours", "Signed off by / verify code"].forEach((h, i) => text(h, cols[i]!, 8, bold, navy));
@@ -202,7 +203,7 @@ async function renderPdf(l: PoeData, prog: ReturnType<typeof progressFrom>, json
   };
   head();
   for (const e of json.entries) {
-    const lines = wrap(e.activity, 232, 8);
+    const lines = wrap(e.activity, 224, 8);
     const so = e.signOff ? `${e.signOff.by}, ${fmtDate(e.signOff.at)}` : "-";
     const h = Math.max(lines.length, 2) * 10 + 6;
     if (y - h < 50) {

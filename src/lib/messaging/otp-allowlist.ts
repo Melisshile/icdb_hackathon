@@ -1,7 +1,7 @@
 /** True when this contact may see the one-time code on screen, including on Vercel. */
-export function isOtpAllowlisted(contact: string): boolean {
+export function isOtpAllowlisted(contact: string, env: NodeJS.ProcessEnv = process.env): boolean {
   const value = contact.trim().toLowerCase();
-  const entries = (process.env.OTP_DEMO_ALLOWLIST ?? "")
+  const entries = (env.OTP_DEMO_ALLOWLIST ?? "")
     .split(",")
     .map((part) => part.trim().toLowerCase())
     .filter(Boolean);

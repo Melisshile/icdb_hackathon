@@ -39,7 +39,7 @@ export async function AppShell({ user, children }: { user: SessionUser; children
           {org && <div className="truncate text-slate-400">{org}</div>}
           <LogoutButton className="mt-2 inline-flex items-center gap-1 font-semibold text-gold-400 hover:underline" />
         </div>
-        <p className="mt-3 text-[10px] leading-snug text-slate-500">
+        <p className="mt-3 text-[10px] leading-snug text-slate-400">
           {user.demoPersona
             ? "Sample persona for the hackathon demo. Real people register from the home page."
             : "cidb Learner Management System. Team MHILE, Tshwane University of Technology."}
