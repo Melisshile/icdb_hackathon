@@ -7,6 +7,12 @@ type Tx = PrismaClient | Prisma.TransactionClient;
 
 export const GENESIS = "0".repeat(64);
 
+/** Existing rows were signed with the session secret. A dedicated key is used only when AUDIT_HMAC_KEY is set. */
+export function auditKey(): string {
+  const dedicated = (process.env.AUDIT_HMAC_KEY ?? "").trim();
+  return dedicated || sessionSecret();
+}
+
 export function auditHash(prevHash: string, row: { seq: number; actorId: string | null; action: string; entityType: string; entityId: string; detail: string; createdAt: Date }, key: string): string {
   const canonical = JSON.stringify([row.seq, row.actorId, row.action, row.entityType, row.entityId, row.detail, row.createdAt.toISOString(), prevHash]);
   return createHmac("sha256", key).update(canonical).digest("hex");
@@ -57,7 +63,7 @@ async function writeAudit(
   const prevHash = last?.hash ?? GENESIS;
   const createdAt = entry.at ?? new Date();
   const detail = typeof entry.detail === "string" ? entry.detail : JSON.stringify(entry.detail);
-  const hash = auditHash(prevHash, { seq, actorId: entry.actorId, action: entry.action, entityType: entry.entityType, entityId: entry.entityId, detail, createdAt }, sessionSecret());
+  const hash = auditHash(prevHash, { seq, actorId: entry.actorId, action: entry.action, entityType: entry.entityType, entityId: entry.entityId, detail, createdAt }, auditKey());
   return tx.auditLog.create({
     data: { seq, actorId: entry.actorId, action: entry.action, entityType: entry.entityType, entityId: entry.entityId, detail, prevHash, hash, createdAt },
   });
@@ -74,5 +80,5 @@ export async function audit(
 
 export async function verifyAuditChain() {
   const rows = await prisma.auditLog.findMany({ orderBy: { seq: "asc" } });
-  return checkAuditChain(rows, sessionSecret());
+  return checkAuditChain(rows, auditKey());
 }

@@ -9,7 +9,8 @@ import { Prisma } from "@prisma/client";
 import { dayWindow, fitsInDay, maxDailyHours, parseHours } from "./hours-input";
 import { demoOtpDecision, otpIpCap, otpIssueCap, OTP_MAX_ISSUES } from "./demo-otp";
 import { classify } from "../../prisma/seed/classify";
-import { sampleSummary, SAMPLE_CONTRACTOR_IDS } from "./cidb-verify";
+import { sampleSummary, SAMPLE_CONTRACTOR_IDS, verifyContractor } from "./cidb-verify";
+import { assertProductionEnv } from "./env";
 import { matchVacancy } from "./matching";
 import { activeLearnerKey } from "./placement";
 import { checkSaId, ageBandFor } from "./said";
@@ -561,4 +562,47 @@ test("hosted reseed only replaces sample or erased people", () => {
   assert.equal(classify({ ...base, id: "ck4", email: "real.person@gmail.com", phone: null }), "real");
   assert.equal(classify({ ...base, id: "ck5", email: null, phone: "+27831234567" }), "real");
   assert.equal(classify({ ...base, id: "ck6", email: "x@gmail.com", phone: null, demoPersona: true }), "sample");
+});
+
+test("hosted boot requires a pepper and a cron secret that differ from the session secret", () => {
+  const keys = ["VERCEL", "DEMO_MODE", "SESSION_SECRET", "BNL_API_KEY", "ID_HASH_PEPPER", "CRON_SECRET", "AUDIT_HMAC_KEY"] as const;
+  const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  const restore = () => {
+    for (const key of keys) {
+      const value = saved[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
+  try {
+    process.env.VERCEL = "1";
+    process.env.DEMO_MODE = "false";
+    process.env.SESSION_SECRET = "session-secret-value-1";
+    process.env.BNL_API_KEY = "private-bnl-key-value";
+    delete process.env.ID_HASH_PEPPER;
+    delete process.env.CRON_SECRET;
+    delete process.env.AUDIT_HMAC_KEY;
+    assert.throws(() => assertProductionEnv(), /ID_HASH_PEPPER/);
+    process.env.ID_HASH_PEPPER = "pepper-value-sixteen";
+    assert.throws(() => assertProductionEnv(), /CRON_SECRET/);
+    process.env.CRON_SECRET = "pepper-value-sixteen";
+    assert.throws(() => assertProductionEnv(), /different/);
+    process.env.CRON_SECRET = "cron-secret-value-02";
+    assert.doesNotThrow(() => assertProductionEnv());
+  } finally {
+    restore();
+  }
+});
+
+test("a register outage is not stored as not on the register", async () => {
+  const id = `c-down-${Date.now()}`;
+  await prisma.contractor.create({
+    data: { id, name: "Down Co", cidbGrade: "1GB", crsNumber: "5550001", orgSize: "SMALL", contactName: "A", contactDesignation: "B", contactEmail: "a@example.com", province: "Gauteng" },
+  });
+  const outcome = await verifyContractor(id, null, async () => ({ source: "mock", data: null, warning: "cidb register is unreachable." }));
+  assert.equal(outcome.status, "ERROR");
+  assert.match(outcome.message, /did not answer/);
+  const saved = await prisma.contractor.findUnique({ where: { id } });
+  assert.equal(saved?.registerStatus, "Register unavailable");
+  await prisma.contractor.delete({ where: { id } });
 });

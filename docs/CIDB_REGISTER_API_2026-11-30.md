@@ -4,7 +4,7 @@ From Teboho Mosakoa (Applications Developer, cidb), 30 Nov 2026 09:34 SAST, thre
 "I have built an Api to provide access to contractors. I also provided model definitions."
 Attachments: ContractorModel.cs, ContractorGradeModel.cs, AddressModel.cs, BankModel.cs (namespace iTender.Domain.Models).
 
-Base URL: https://itender-api-dvgxfsf7cfd9ghdc.westus3-01.azurewebsites.net
+Base URL: the value of `CIDB_REGISTER_API_URL` (Azure West US 3). The host stays in Vercel only. The contractors list has no key.
 
 ## What the API does (probed 30 Nov 2026)
 | Call | Result |

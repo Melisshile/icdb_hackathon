@@ -60,14 +60,27 @@ export async function apiUser(roles?: Role[], req?: Request): Promise<SessionUse
   return user;
 }
 
+function requestIdFrom(args: unknown[]): string {
+  const req = args.find((a): a is Request => a instanceof Request);
+  const incoming = req?.headers.get("x-request-id")?.trim();
+  if (incoming && incoming.length <= 80) return incoming;
+  return crypto.randomUUID();
+}
+
 export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {
+    const requestId = requestIdFrom(args);
     try {
-      return await fn(...args);
+      const res = await fn(...args);
+      res.headers.set("x-request-id", requestId);
+      return res;
     } catch (err) {
-      if (err instanceof ApiError) return NextResponse.json({ error: err.message }, { status: err.status });
-      console.error(err);
-      return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+      const status = err instanceof ApiError ? err.status : 500;
+      const message = err instanceof ApiError ? err.message : "Something went wrong. Please try again.";
+      if (!(err instanceof ApiError)) console.error("unhandled", requestId, err instanceof Error ? err.name : "error");
+      const res = NextResponse.json({ error: message }, { status });
+      res.headers.set("x-request-id", requestId);
+      return res;
     }
   };
 }
