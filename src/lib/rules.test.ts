@@ -18,6 +18,7 @@ import { refuseDemoWipe } from "../../prisma/seed/guard";
 import { DEMO_SESSION_SECRET, isDemoEnabled, revealOtpCode, sessionCookieSecure, sessionSecret } from "./session-token";
 import { signOffDigest } from "./signoff";
 import { allowRate, resetRateLimit, sameOrigin } from "./rate-limit";
+import { clearRegisterCache, findContractorByCrs, gradeLabel, listContractors, toSummary, type CidbContractor } from "./integrations/cidb-register";
 import { activityCodeOf, NDIP_CIVIL_SUPPORTING_EVIDENCE, NDIP_CIVIL_WORK_ACTIVITIES, SACQSP_AREAS } from "./official-logbooks";
 import { progressFrom } from "./progress";
 import { logbookTemplates } from "../../prisma/seed/reference";
@@ -429,4 +430,46 @@ test("N Diploma progress counts distinct verified activity codes against the off
   assert.equal(wa.activitiesRequired, 10);
   assert.ok(p.activitiesShort.some((a) => a.code === "WA" && a.done === 9));
   assert.ok(!("activities" in wa));
+});
+
+const SAMPLE_CIDB: CidbContractor = {
+  id: "5100999a-b990-40b2-b6e6-0009f29659fb", tradingAs: "LAND BREEZE TRADING 648 CC", crsNumber: "237312", statusText: "Active", provinceText: "Free State",
+  email: "x@test.invalid", phone: "0000000000", contactPersonName: "Someone", contactPersonEmailAddress: "y@test.invalid",
+  bankingDetails: { bankName: "FNB", bankAccountNumber: "123", bankAccountName: "LB", branchCode: "230534" },
+  address1: { line1: "NO 1 UNIT 3", city: "BLOEMFONTEIN", province: "Free State", postalCode: "9301" },
+  isPotentiallyEmerging: true, currentContractorGradingDesignation: "PE 1GB, 6CE", annualTurnOver: 5,
+  grades: [{ classOfWorkId: "a", classOfWorksDescription: "GB", approvedGrade: "1", statusText: "Active" }, { classOfWorkId: "b", classOfWorksDescription: "CE", approvedGrade: "6", statusText: "Active" }],
+};
+const LIVE_ENV = { CIDB_REGISTER_API_URL: "https://register.test", CIDB_REGISTER_RETRIES: "1", CIDB_REGISTER_TIMEOUT_MS: "1000" } as unknown as NodeJS.ProcessEnv;
+const page = (items: CidbContractor[]) => new Response(JSON.stringify({ items, totalCount: items.length, pageNumber: 1, pageSize: 10, totalPages: 1, hasNextPage: false, hasPreviousPage: false }), { status: 200, headers: { "content-type": "application/json" } });
+
+test("cidb register summary drops banking, contact and street details", () => {
+  const s = toSummary(SAMPLE_CIDB);
+  const text = JSON.stringify(s);
+  for (const leak of ["bank", "230534", "test.invalid", "0000000000", "UNIT 3", "9301", "Someone", "annualTurnOver"]) assert.ok(!text.includes(leak), leak);
+  assert.equal(s.highestGrade, 6);
+  assert.equal(gradeLabel(s), "6CE PE");
+  assert.equal(s.city, "BLOEMFONTEIN");
+});
+
+test("cidb register lookup needs an exact CRS match, retries a 5xx and falls back to the sample", async () => {
+  clearRegisterCache();
+  let calls = 0;
+  const flaky = (async () => (++calls === 1 ? new Response("", { status: 502 }) : page([{ ...SAMPLE_CIDB, crsNumber: "999999" }, SAMPLE_CIDB]))) as typeof fetch;
+  const r = await findContractorByCrs("237312", flaky, LIVE_ENV);
+  assert.equal(calls, 2);
+  assert.equal(r.source, "live");
+  assert.equal(r.data?.crsNumber, "237312");
+  clearRegisterCache();
+  const ignored = (async () => page([{ ...SAMPLE_CIDB, crsNumber: "111111" }])) as typeof fetch;
+  assert.equal((await findContractorByCrs("237312", ignored, LIVE_ENV)).data, null);
+  clearRegisterCache();
+  const down = (async () => { throw new TypeError("fetch failed"); }) as typeof fetch;
+  const off = await findContractorByCrs("237312", down, LIVE_ENV);
+  assert.equal(off.source, "mock");
+  assert.ok(off.warning);
+  await assert.rejects(() => findContractorByCrs("12ab", down, LIVE_ENV));
+  const list = await listContractors({ pageNumber: 1, pageSize: 5 }, down, { CIDB_REGISTER_MODE: "mock" } as unknown as NodeJS.ProcessEnv);
+  assert.equal(list.source, "mock");
+  assert.equal(list.data.items.length, 5);
 });

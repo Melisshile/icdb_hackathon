@@ -7,6 +7,8 @@ import { OtpProofForm } from "@/components/OtpProofForm";
 import { fmtDateTime } from "@/lib/format";
 import { BNL_PARTNER_ID } from "@/lib/constants";
 import { otpProviderConfigured } from "@/lib/messaging/send-otp";
+import { RegisterLookup } from "@/components/RegisterLookup";
+import { registerConfig } from "@/lib/integrations/cidb-register";
 
 function pretty(s: string) {
   try {
@@ -26,6 +28,8 @@ export default async function Integration() {
     prisma.outboxMessage.findMany({ where: { system: "CBE_BNL" }, orderBy: { createdAt: "desc" }, take: 20 }),
     prisma.integrationEvent.findFirst({ where: { system: "OTP", operation: "PROVEN", status: "ACCEPTED" }, orderBy: { createdAt: "desc" } }),
   ]);
+  const contractors = await prisma.contractor.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, crsNumber: true, cidbGrade: true, registerStatus: true, registerDesignation: true, registerSource: true, registerCheckedAt: true, potentiallyEmerging: true } });
+  const registerLive = !!registerConfig().base;
   const external = !!process.env.BNL_API_URL;
   return (
     <div className="space-y-4">
@@ -39,6 +43,18 @@ export default async function Integration() {
       <Card title="Consented learners">
         <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
           {consented.map((c) => <li key={c.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2"><Link className="truncate font-semibold hover:underline" href={`/learners/${c.userId}`}>{c.user.name}</Link><ActionButton url="/api/integration/bnl/sync" body={{ learnerId: c.userId }} className="btn-outline px-2 py-1 text-xs" done="Synced">Sync</ActionButton></li>)}
+        </ul>
+      </Card>
+      <Card title="cidb Register of Contractors (iTender API)">
+        <p className="mb-3 text-sm text-slate-600">{registerLive ? "Live: CIDB_REGISTER_API_URL is set. Results are cached and only public register facts are kept; banking and contact details from the API are dropped." : "Offline sample: set CIDB_REGISTER_API_URL to use the live cidb register."}</p>
+        <RegisterLookup />
+        <ul className="mt-4 divide-y divide-slate-100 text-sm">
+          {contractors.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span className="min-w-0"><b className="text-navy-900">{c.name}</b> <span className="font-mono text-xs text-slate-500">CRS {c.crsNumber}</span><span className="block text-xs text-slate-500">{c.registerCheckedAt ? `${c.registerStatus ?? ""}${c.registerDesignation ? ` - ${c.registerDesignation}` : ""} - checked ${fmtDateTime(c.registerCheckedAt)} (${c.registerSource})` : `Grade on file ${c.cidbGrade} - not checked yet`}</span></span>
+              <ActionButton url="/api/integration/cidb/verify" body={{ contractorId: c.id }} className="btn-outline px-2 py-1 text-xs" done="Checked">Check register</ActionButton>
+            </li>
+          ))}
         </ul>
       </Card>
       <Card title="Real message delivery">

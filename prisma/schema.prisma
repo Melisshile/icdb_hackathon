@@ -116,6 +116,16 @@ model Contractor {
   contactDesignation String
   contactEmail       String
   province           String
+  // cidb Register of Contractors (iTender API, 30 Nov 2026). Public register facts only; no banking or contact data.
+  registerId          String?   @unique
+  registerStatus      String? // Active | Suspended | ...
+  registerDesignation String? // e.g. "PE 1GB, 6CE"
+  registerGrades      String? // JSON [{ classOfWorks, grade, status }]
+  potentiallyEmerging Boolean   @default(false)
+  bbbeeStatus         String?
+  registerRenewalDue  DateTime?
+  registerCheckedAt   DateTime?
+  registerSource      String? // live | cache | mock
   createdAt          DateTime @default(now())
 
   users     User[]

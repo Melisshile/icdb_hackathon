@@ -8,6 +8,8 @@ This is the team's record for the site at icdbhackathon.vercel.app. It is not ci
 
 A registration stores a name, a phone number or email address, a trade, a province, logbook hours, and photos or documents the learner uploads. A South African ID number, if given, is stored only as a one-way code and the last four digits. Gender is stored only when the person chooses it.
 
+Contractor register facts from the cidb iTender API: CRS number, register status, grading designation, grades, potentially-emerging flag, B-BBEE level and renewal date. The API also returns banking details, contact people, e-mail, phone, street address and financials. The LMS drops these before storing, logging or displaying anything (`toSummary` in `src/lib/integrations/cidb-register.ts`).
+
 ## Where it is stored
 
 The database is on the project's Vercel and Prisma account. The last check of the live functions was the United States (iad1). `DATA_REGION` is empty, so the application treats the store as outside South Africa.

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { allProjectsCompliance } from "@/lib/compliance";
-import { Card, PageHeader, Progress, CsdgStatus, Stat, CheckIcon } from "@/components/ui";
-import { rand, pct } from "@/lib/format";
+import { Badge, Card, PageHeader, Progress, CsdgStatus, Stat, CheckIcon } from "@/components/ui";
+import { fmtDateTime, rand, pct } from "@/lib/format";
 import { CLASS_OF_WORKS } from "@/lib/constants";
 import { FileText } from "lucide-react";
+import { ActionButton } from "@/components/ActionButton";
 
 export default async function ContractorHome() {
   const u = await requireUser(["CONTRACTOR"]);
@@ -16,6 +17,12 @@ export default async function ContractorHome() {
   return (
     <div className="space-y-4">
       <PageHeader title="BUILD compliance" subtitle={`${u.contractor?.name ?? ""} - cidb grade ${u.contractor?.cidbGrade ?? ""} - CRS ${u.contractor?.crsNumber ?? ""}`} actions={<Link href="/forms" className="btn-outline"><FileText size={16} /> cidb forms</Link>} />
+      <Card title="cidb Register of Contractors">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>{u.contractor?.registerCheckedAt ? <><Badge tone={u.contractor.registerSource === "mock" ? "slate" : /active/i.test(u.contractor.registerStatus ?? "") ? "green" : "amber"}>{u.contractor.registerStatus}</Badge> <span className="ml-1">{u.contractor.registerDesignation ?? ""}</span><span className="block text-xs text-slate-500">Checked {fmtDateTime(u.contractor.registerCheckedAt)}</span></> : <span className="text-slate-600">Your grading has not been checked against the cidb register yet.</span>}</span>
+          <ActionButton url="/api/integration/cidb/verify" className="btn-outline" done="Register checked">Check my cidb registration</ActionButton>
+        </div>
+      </Card>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         <Stat label="Contracts" value={rows.length} />
         <Stat label="CSDG target" value={rand(target)} tone="gold" />

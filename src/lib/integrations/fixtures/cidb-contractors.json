@@ -1,0 +1,443 @@
+[
+ {
+  "id": "5100999a-b990-40b2-b6e6-0009f29659fb",
+  "tradingAs": "LAND BREEZE TRADING 648 CC",
+  "enterpriseName": "LAND BREEZE TRADING 648 CC",
+  "crsNumber": "237312",
+  "csdNumber": "MAAA0176871",
+  "enterpriseRegistrationNumber": "2009/109129/23",
+  "statusText": "Active",
+  "provinceText": "Free State",
+  "isPotentiallyEmerging": true,
+  "previouslySanctioned": false,
+  "isMoratorium": true,
+  "eElicense": false,
+  "bbbeEstatusText": "One",
+  "enterpriseTypeText": "Closed Corporation",
+  "currentContractorGradingDesignation": "PE 1GB, 6CE",
+  "activationDate": "2020-11-26T22:00:00",
+  "renewalDueDate": "2026-11-26T22:00:00",
+  "expiryData": null,
+  "modifiedOn": "2026-10-04T22:16:10",
+  "address1": {
+   "city": "BLOEMFONTEIN",
+   "province": "Free State"
+  },
+  "grades": [
+   {
+    "classOfWorkId": "6f769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "GB",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2023-11-06T08:33:18Z",
+    "dateUpdated": "2025-12-18T09:11:46Z",
+    "electricalLicense": "No"
+   },
+   {
+    "classOfWorkId": "69769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "CE",
+    "approvedGrade": "6",
+    "statusText": "Active",
+    "dateOfRegistration": "2023-11-06T08:33:18Z",
+    "dateUpdated": "2025-12-18T09:11:46Z",
+    "electricalLicense": "No"
+   }
+  ]
+ },
+ {
+  "id": "303f78da-6ffc-eb11-94ef-000d3a2017ea",
+  "tradingAs": "MOTSING PROJECTS",
+  "enterpriseName": "MOTSING PROJECTS",
+  "crsNumber": "10288951",
+  "csdNumber": "MAAA1053703",
+  "enterpriseRegistrationNumber": "2018/335725/07",
+  "statusText": "Active",
+  "provinceText": null,
+  "isPotentiallyEmerging": false,
+  "previouslySanctioned": false,
+  "isMoratorium": false,
+  "eElicense": false,
+  "bbbeEstatusText": "One",
+  "enterpriseTypeText": "Private Company",
+  "currentContractorGradingDesignation": "1GB",
+  "activationDate": "2025-02-18T22:00:00",
+  "renewalDueDate": "2028-02-18T22:00:00",
+  "expiryData": "2026-02-17T00:00:00",
+  "modifiedOn": "2026-10-04T22:16:10",
+  "address1": {
+   "city": "Morokweng B",
+   "province": null
+  },
+  "grades": [
+   {
+    "classOfWorkId": "6f769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "GB",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2025-02-19T16:55:35Z",
+    "dateUpdated": "2025-02-19T17:02:54Z",
+    "electricalLicense": "No"
+   }
+  ]
+ },
+ {
+  "id": "1ab189db-affd-eb11-94ef-000d3a2017ea",
+  "tradingAs": "L AND L BEAUTY TRADING AND PROJECTS",
+  "enterpriseName": "L AND L BEAUTY TRADING AND PROJECTS",
+  "crsNumber": "10289007",
+  "csdNumber": "MAAA0927124",
+  "enterpriseRegistrationNumber": "2014/052446/07",
+  "statusText": "Active",
+  "provinceText": null,
+  "isPotentiallyEmerging": true,
+  "previouslySanctioned": false,
+  "isMoratorium": false,
+  "eElicense": false,
+  "bbbeEstatusText": "One",
+  "enterpriseTypeText": "Private Company",
+  "currentContractorGradingDesignation": "PE 1ME",
+  "activationDate": "2025-03-02T22:00:00",
+  "renewalDueDate": "2028-03-02T22:00:00",
+  "expiryData": "2025-11-13T00:00:00",
+  "modifiedOn": "2026-10-04T22:16:10",
+  "address1": {
+   "city": "Ga-Motlana - [Removed]",
+   "province": null
+  },
+  "grades": [
+   {
+    "classOfWorkId": "71769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "ME",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2025-03-03T10:37:58Z",
+    "dateUpdated": "2025-03-03T10:42:58Z",
+    "electricalLicense": "No"
+   }
+  ]
+ },
+ {
+  "id": "8cbce060-80fe-eb11-94ef-000d3a2017ea",
+  "tradingAs": "KATLEHISO YA RONA TRADING",
+  "enterpriseName": "KATLEHISO YA RONA TRADING",
+  "crsNumber": "10289087",
+  "csdNumber": "MAAA1024960",
+  "enterpriseRegistrationNumber": "2020/726696/07",
+  "statusText": "Active",
+  "provinceText": null,
+  "isPotentiallyEmerging": true,
+  "previouslySanctioned": false,
+  "isMoratorium": false,
+  "eElicense": false,
+  "bbbeEstatusText": "One",
+  "enterpriseTypeText": "Private Company",
+  "currentContractorGradingDesignation": "PE 1CE, 1GB",
+  "activationDate": "2024-10-29T22:00:00",
+  "renewalDueDate": "2027-10-29T22:00:00",
+  "expiryData": "2025-09-04T00:00:00",
+  "modifiedOn": "2026-10-04T22:16:10",
+  "address1": {
+   "city": "Mangaung",
+   "province": null
+  },
+  "grades": [
+   {
+    "classOfWorkId": "6f769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "GB",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2024-10-30T13:20:35Z",
+    "dateUpdated": "2024-10-30T13:21:06Z",
+    "electricalLicense": "No"
+   },
+   {
+    "classOfWorkId": "69769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "CE",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2024-10-30T13:20:36Z",
+    "dateUpdated": "2024-10-30T13:21:07Z",
+    "electricalLicense": "No"
+   }
+  ]
+ },
+ {
+  "id": "cc4649f6-a2fe-eb11-94ef-000d3a2017ea",
+  "tradingAs": "Lucretia Cosntruction",
+  "enterpriseName": "LUCRETIA CONSTRUCTION",
+  "crsNumber": "10289158",
+  "csdNumber": "MAAA1113223",
+  "enterpriseRegistrationNumber": "2021/764483/07",
+  "statusText": "Active",
+  "provinceText": null,
+  "isPotentiallyEmerging": false,
+  "previouslySanctioned": false,
+  "isMoratorium": false,
+  "eElicense": false,
+  "bbbeEstatusText": "One",
+  "enterpriseTypeText": "Private Company",
+  "currentContractorGradingDesignation": "1CE",
+  "activationDate": "2024-08-18T22:00:00",
+  "renewalDueDate": "2027-08-18T22:00:00",
+  "expiryData": "2022-07-22T00:00:00",
+  "modifiedOn": "2026-11-03T14:42:12",
+  "address1": {
+   "city": null,
+   "province": null
+  },
+  "grades": [
+   {
+    "classOfWorkId": "69769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "CE",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2024-08-19T09:52:54Z",
+    "dateUpdated": "2024-08-19T09:53:25Z",
+    "electricalLicense": "No"
+   }
+  ]
+ },
+ {
+  "id": "a2e176ec-a7fe-eb11-94ef-000d3a2017ea",
+  "tradingAs": "BLACK INDUSTRIALISTS AFRICA",
+  "enterpriseName": "BLACK INDUSTRIALISTS AFRICA",
+  "crsNumber": "10289161",
+  "csdNumber": "MAAA0925595",
+  "enterpriseRegistrationNumber": "2018/535931/07",
+  "statusText": "Active",
+  "provinceText": "Free State",
+  "isPotentiallyEmerging": true,
+  "previouslySanctioned": false,
+  "isMoratorium": true,
+  "eElicense": false,
+  "bbbeEstatusText": "One",
+  "enterpriseTypeText": "Private Company",
+  "currentContractorGradingDesignation": "PE 1ME, 1SQ, 6CE, 5GB",
+  "activationDate": "2026-03-31T22:00:00",
+  "renewalDueDate": "2029-03-31T22:00:00",
+  "expiryData": "2024-08-25T05:45:15",
+  "modifiedOn": "2026-10-04T22:16:10",
+  "address1": {
+   "city": "Bloemfontein",
+   "province": null
+  },
+  "grades": [
+   {
+    "classOfWorkId": "69769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "CE",
+    "approvedGrade": "6",
+    "statusText": "Active",
+    "dateOfRegistration": "2026-03-12T12:54:41Z",
+    "dateUpdated": "2026-04-01T11:55:44Z",
+    "electricalLicense": "No"
+   },
+   {
+    "classOfWorkId": "6f769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "GB",
+    "approvedGrade": "5",
+    "statusText": "Active",
+    "dateOfRegistration": "2026-03-12T12:54:41Z",
+    "dateUpdated": "2026-04-01T11:55:44Z",
+    "electricalLicense": "No"
+   },
+   {
+    "classOfWorkId": "8f769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "SQ",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2026-03-12T12:54:41Z",
+    "dateUpdated": "2026-04-01T11:55:44Z",
+    "electricalLicense": "No"
+   },
+   {
+    "classOfWorkId": "71769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "ME",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2026-03-12T12:54:41Z",
+    "dateUpdated": "2026-04-01T11:55:44Z",
+    "electricalLicense": "No"
+   }
+  ]
+ },
+ {
+  "id": "4c920206-24ff-eb11-94ef-000d3a2017ea",
+  "tradingAs": "SHUKU M PROJECTS",
+  "enterpriseName": "SHUKU M PROJECTS",
+  "crsNumber": "10289215",
+  "csdNumber": "MAAA1116042",
+  "enterpriseRegistrationNumber": "2021/804028/07",
+  "statusText": "Active",
+  "provinceText": null,
+  "isPotentiallyEmerging": true,
+  "previouslySanctioned": false,
+  "isMoratorium": false,
+  "eElicense": false,
+  "bbbeEstatusText": "One",
+  "enterpriseTypeText": "Private Company",
+  "currentContractorGradingDesignation": "PE 1CE",
+  "activationDate": "2024-11-06T22:00:00",
+  "renewalDueDate": "2027-11-06T22:00:00",
+  "expiryData": "2022-08-16T00:00:00",
+  "modifiedOn": "2026-10-04T22:16:10",
+  "address1": {
+   "city": "Pinetown",
+   "province": null
+  },
+  "grades": [
+   {
+    "classOfWorkId": "69769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "CE",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2024-11-07T13:01:09Z",
+    "dateUpdated": "2024-11-07T13:04:30Z",
+    "electricalLicense": "No"
+   }
+  ]
+ },
+ {
+  "id": "5f0fb538-39ff-eb11-94ef-000d3a2017ea",
+  "tradingAs": "707 HOLDINGS",
+  "enterpriseName": "707 HOLDINGS",
+  "crsNumber": "10289251",
+  "csdNumber": "MAAA1107231",
+  "enterpriseRegistrationNumber": "2020/797866/07",
+  "statusText": "Active",
+  "provinceText": null,
+  "isPotentiallyEmerging": true,
+  "previouslySanctioned": false,
+  "isMoratorium": false,
+  "eElicense": false,
+  "bbbeEstatusText": "One",
+  "enterpriseTypeText": "Private Company",
+  "currentContractorGradingDesignation": "PE 1GB",
+  "activationDate": "2026-05-26T22:00:00",
+  "renewalDueDate": "2029-05-26T22:00:00",
+  "expiryData": "2026-11-03T00:00:00",
+  "modifiedOn": "2026-10-04T22:16:10",
+  "address1": {
+   "city": "Kuils River",
+   "province": null
+  },
+  "grades": [
+   {
+    "classOfWorkId": "6f769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "GB",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2026-05-27T10:08:46Z",
+    "dateUpdated": "2026-05-27T10:12:33Z",
+    "electricalLicense": "No"
+   }
+  ]
+ },
+ {
+  "id": "7cdb3b81-4fff-eb11-94ef-000d3a2017ea",
+  "tradingAs": "KHANINETIX",
+  "enterpriseName": "KHANINETIX",
+  "crsNumber": "10289311",
+  "csdNumber": "MAAA1116292",
+  "enterpriseRegistrationNumber": "2020/858316/07",
+  "statusText": "Active",
+  "provinceText": null,
+  "isPotentiallyEmerging": true,
+  "previouslySanctioned": false,
+  "isMoratorium": false,
+  "eElicense": false,
+  "bbbeEstatusText": "One",
+  "enterpriseTypeText": "Private Company",
+  "currentContractorGradingDesignation": "PE 1GB",
+  "activationDate": "2021-08-16T22:00:00",
+  "renewalDueDate": "2027-08-16T22:00:00",
+  "expiryData": "2024-08-30T00:00:00",
+  "modifiedOn": "2026-10-04T22:16:10",
+  "address1": {
+   "city": "Jojweni A",
+   "province": null
+  },
+  "grades": [
+   {
+    "classOfWorkId": "6f769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "GB",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2024-07-31T08:15:35Z",
+    "dateUpdated": "2024-07-31T08:21:07Z",
+    "electricalLicense": "No"
+   }
+  ]
+ },
+ {
+  "id": "6f52bad4-51ff-eb11-94ef-000d3a2017ea",
+  "tradingAs": "DONE DEAL HOLDINGS",
+  "enterpriseName": "DONE DEAL HOLDINGS",
+  "crsNumber": "10289319",
+  "csdNumber": "MAAA0919241",
+  "enterpriseRegistrationNumber": "2016/157367/07",
+  "statusText": "Active",
+  "provinceText": "Gauteng",
+  "isPotentiallyEmerging": false,
+  "previouslySanctioned": false,
+  "isMoratorium": false,
+  "eElicense": false,
+  "bbbeEstatusText": "One",
+  "enterpriseTypeText": "Private Company",
+  "currentContractorGradingDesignation": "1EP, 1GB, 1ME, 1SK, 1SQ",
+  "activationDate": "2024-09-16T22:00:00",
+  "renewalDueDate": "2027-09-16T22:00:00",
+  "expiryData": "2025-09-03T00:00:00",
+  "modifiedOn": "2026-10-04T22:16:10",
+  "address1": {
+   "city": "Dennilton",
+   "province": null
+  },
+  "grades": [
+   {
+    "classOfWorkId": "71769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "ME",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2024-09-17T21:54:38Z",
+    "dateUpdated": "2024-09-17T21:57:26Z",
+    "electricalLicense": "No"
+   },
+   {
+    "classOfWorkId": "6f769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "GB",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2024-09-17T21:54:38Z",
+    "dateUpdated": "2024-09-17T21:57:26Z",
+    "electricalLicense": "No"
+   },
+   {
+    "classOfWorkId": "85769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "SK",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2024-09-17T21:54:39Z",
+    "dateUpdated": "2024-09-17T21:57:26Z",
+    "electricalLicense": "No"
+   },
+   {
+    "classOfWorkId": "8f769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "SQ",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2024-09-17T21:54:39Z",
+    "dateUpdated": "2024-09-17T21:57:27Z",
+    "electricalLicense": "No"
+   },
+   {
+    "classOfWorkId": "6d769655-7fc6-e111-b050-00155d026b00",
+    "classOfWorksDescription": "EP",
+    "approvedGrade": "1",
+    "statusText": "Active",
+    "dateOfRegistration": "2024-09-17T21:54:40Z",
+    "dateUpdated": "2024-09-17T21:57:27Z",
+    "electricalLicense": "No"
+   }
+  ]
+ }
+]
