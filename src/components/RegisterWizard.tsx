@@ -52,6 +52,17 @@ export function RegisterWizard(p: Props) {
     setOtp(d);
   }
 
+  async function acceptCode() {
+    setErr(null);
+    if (p.assisted) return setStep(2);
+    setBusy(true);
+    const res = await fetch("/api/auth/otp-confirm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contact, code }) });
+    const d = await res.json();
+    setBusy(false);
+    if (!res.ok) return setErr(d.error);
+    setStep(2);
+  }
+
   async function submit() {
     setErr(null);
     if (p.crossBorder && !crossBorderConsent) return setErr(c.crossBorder);
@@ -130,7 +141,7 @@ export function RegisterWizard(p: Props) {
             {err && <p className="text-sm font-semibold text-red-700" role="alert">{err}</p>}
             <div className="flex gap-2">
               <button className="btn-outline" onClick={() => setStep(0)}>{c.back}</button>
-              <button className="btn-gold flex-1" disabled={p.assisted ? contact.length < 6 : code.length !== 6} onClick={() => { setErr(null); setStep(2); }}>{c.continue}</button>
+              <button className="btn-gold flex-1" disabled={busy || (p.assisted ? contact.length < 6 : code.length !== 6)} onClick={() => { void acceptCode(); }}>{busy ? "Checking..." : c.continue}</button>
             </div>
           </div>
         )}

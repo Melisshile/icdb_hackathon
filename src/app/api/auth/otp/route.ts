@@ -55,7 +55,12 @@ async function deliverOtp(kind: "phone" | "email", to: string, code: string, dem
   }
   if (revealOtpCode()) return { show: true, message: "Your code is shown here" };
   await logDeliveryFailure(503);
-  throw new ApiError(503, "A message provider is not connected, so a code cannot be sent.");
+  throw new ApiError(
+    503,
+    kind === "email"
+      ? "An email code cannot be sent yet. Use a South African cellphone, or connect SMTP (SMTP_HOST, SMTP_USER, SMTP_PASS)."
+      : "A message provider is not connected, so a code cannot be sent.",
+  );
 }
 
 /**

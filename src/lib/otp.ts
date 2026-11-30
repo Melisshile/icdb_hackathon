@@ -1,6 +1,6 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { prisma } from "./db";
-import { ApiError } from "./auth";
+import { ApiError } from "./api-error";
 import { sessionSecret } from "./session-token";
 import { OTP_MAX_ISSUES } from "./demo-otp";
 
@@ -51,17 +51,30 @@ export async function storeOtp(contact: string, code: string) {
   });
 }
 
-export async function consumeOtp(contact: string, code: string) {
+/** Checks a code without using it up, so registration can confirm it and still submit later. A wrong guess counts as an attempt. */
+export async function confirmOtp(contact: string, code: string) {
+  const ch = await openChallenge(contact);
+  if (!sameHash(ch.code, hashOtp(contact, code))) await noteWrongAttempt(ch);
+}
+
+async function openChallenge(contact: string) {
   const ch = await prisma.otpChallenge.findFirst({ where: { contact, used: false, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
   if (!ch) throw new ApiError(422, "The code is wrong or has expired. Ask for a new code.");
   if (ch.attempts >= MAX_ATTEMPTS) {
     await prisma.otpChallenge.update({ where: { id: ch.id }, data: { used: true } });
     throw new ApiError(422, "Too many attempts. Ask for a new code.");
   }
-  if (!sameHash(ch.code, hashOtp(contact, code))) {
-    const attempts = ch.attempts + 1;
-    await prisma.otpChallenge.update({ where: { id: ch.id }, data: { attempts, used: attempts >= MAX_ATTEMPTS } });
-    throw new ApiError(422, attempts >= MAX_ATTEMPTS ? "Too many attempts. Ask for a new code." : "The code is wrong or has expired. Ask for a new code.");
-  }
+  return ch;
+}
+
+async function noteWrongAttempt(ch: { id: string; attempts: number }) {
+  const attempts = ch.attempts + 1;
+  await prisma.otpChallenge.update({ where: { id: ch.id }, data: { attempts, used: attempts >= MAX_ATTEMPTS } });
+  throw new ApiError(422, attempts >= MAX_ATTEMPTS ? "Too many attempts. Ask for a new code." : "The code is wrong or has expired. Ask for a new code.");
+}
+
+export async function consumeOtp(contact: string, code: string) {
+  const ch = await openChallenge(contact);
+  if (!sameHash(ch.code, hashOtp(contact, code))) await noteWrongAttempt(ch);
   await prisma.otpChallenge.update({ where: { id: ch.id }, data: { used: true } });
 }

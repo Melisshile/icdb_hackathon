@@ -11,6 +11,7 @@ import { demoOtpDecision, otpIpCap, otpIssueCap, OTP_MAX_ISSUES } from "./demo-o
 import { classify } from "../../prisma/seed/classify";
 import { sampleSummary, SAMPLE_CONTRACTOR_IDS, verifyContractor } from "./cidb-verify";
 import { assertProductionEnv } from "./env";
+import { emailDeliveryReady } from "./messaging/send-otp";
 import { matchVacancy } from "./matching";
 import { activeLearnerKey } from "./placement";
 import { checkSaId, ageBandFor } from "./said";
@@ -562,6 +563,35 @@ test("hosted reseed only replaces sample or erased people", () => {
   assert.equal(classify({ ...base, id: "ck4", email: "real.person@gmail.com", phone: null }), "real");
   assert.equal(classify({ ...base, id: "ck5", email: null, phone: "+27831234567" }), "real");
   assert.equal(classify({ ...base, id: "ck6", email: "x@gmail.com", phone: null, demoPersona: true }), "sample");
+});
+
+test("email delivery uses SMTP fields or a SendGrid key, not the Twilio SMS credentials", () => {
+  const keys = ["EMAIL_PROVIDER", "SMTP_HOST", "SMTP_USER", "SMTP_PASS", "EMAIL_FROM", "SENDGRID_API_KEY"] as const;
+  const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  const restore = () => {
+    for (const key of keys) {
+      const value = saved[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
+  try {
+    for (const key of keys) delete process.env[key];
+    assert.equal(emailDeliveryReady(), false);
+    process.env.SMTP_HOST = "smtp.example.com";
+    process.env.SMTP_USER = "mailer@example.com";
+    process.env.SMTP_PASS = "secret-value";
+    assert.equal(emailDeliveryReady(), true);
+    process.env.EMAIL_PROVIDER = "twilio";
+    assert.equal(emailDeliveryReady(), true);
+    delete process.env.EMAIL_PROVIDER;
+    delete process.env.SMTP_HOST;
+    process.env.SENDGRID_API_KEY = "SG.test";
+    process.env.EMAIL_FROM = "codes@example.com";
+    assert.equal(emailDeliveryReady(), true);
+  } finally {
+    restore();
+  }
 });
 
 test("hosted boot requires a pepper and a cron secret that differ from the session secret", () => {

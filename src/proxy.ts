@@ -6,6 +6,7 @@ const PUBLIC_EXACT = new Set([
   "/api/health",
   "/api/openapi",
   "/api/auth/otp",
+  "/api/auth/otp-confirm",
   "/api/auth/otp-login",
   "/api/auth/register",
   "/api/auth/demo-login",
