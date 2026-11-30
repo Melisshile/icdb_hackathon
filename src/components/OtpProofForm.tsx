@@ -34,7 +34,7 @@ export function OtpProofForm({ phone, email }: { phone: boolean; email: boolean 
   }
 
   if (!ready) {
-    return <p className="text-sm text-slate-600">No SMS or email provider is connected. Set Twilio (SMS_PROVIDER, TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER) or SMTP (EMAIL_PROVIDER, SMTP_HOST, SMTP_USER, SMTP_PASS, EMAIL_FROM), then send a code to your own phone or inbox.</p>;
+    return <p className="text-sm text-slate-600">No SMS or email provider is connected. Set Twilio for SMS, or Gmail with EMAIL_PROVIDER=gmail, SMTP_USER as that address, and SMTP_PASS as a Google App Password. Then send a code to your own phone or inbox.</p>;
   }
 
   return (

@@ -3,25 +3,26 @@ import { ApiError, handle, revealOtpCode } from "@/lib/auth";
 import { ok, readJson, str } from "@/lib/http";
 import { assertOtpQuota, createOtpCode, normaliseContact, storeOtp } from "@/lib/otp";
 import { demoOtpDecision, otpIpCap, otpIssueCap, type DemoOtpDecision } from "@/lib/demo-otp";
-import { otpProviderConfigured, OtpDeliveryError, sendOtp } from "@/lib/messaging/send-otp";
+import { deliveryFailureMessage, otpProviderConfigured, OtpDeliveryError, sendOtp } from "@/lib/messaging/send-otp";
 import { allowRate, clientIp } from "@/lib/rate-limit";
 import { cookieValue, DEMO_GATE_COOKIE, demoAccessGranted } from "@/lib/session-token";
 
 /** Status only. The contact and the code never go into the log. */
-async function logDeliveryFailure(httpStatus: number) {
+async function logDeliveryFailure(err: OtpDeliveryError) {
+  console.error("otp_delivery_failed", err.reason, err.smtpCode, err.responseCode);
   try {
     await prisma.integrationEvent.create({
       data: {
         system: "OTP",
         operation: "SEND",
         status: "FAILED",
-        httpStatus,
+        httpStatus: err.httpStatus,
         request: "{}",
-        response: JSON.stringify({ httpStatus }),
+        response: JSON.stringify({ httpStatus: err.httpStatus, reason: err.reason, smtpCode: err.smtpCode, responseCode: err.responseCode }),
       },
     });
   } catch {
-    console.error("otp_delivery_failed", httpStatus);
+    console.error("otp_delivery_log_failed", err.reason);
   }
 }
 
@@ -35,12 +36,16 @@ async function deliverOtp(kind: "phone" | "email", to: string, code: string, dem
       }).catch(() => undefined);
       return {
         show: demo.show,
-        message: demo.show ? `Code sent by ${channel}. This sample contact also shows it here.` : `Code sent by ${channel}`,
+        message: demo.show
+          ? `Code sent by ${channel}. This sample contact also shows it here.`
+          : channel === "email"
+            ? "Code sent by email. Check the inbox and the spam folder."
+            : `Code sent by ${channel}`,
       };
     } catch (err) {
-      const status = err instanceof OtpDeliveryError ? err.httpStatus : 503;
-      await logDeliveryFailure(status);
-      if (!demo.show) throw new ApiError(503, "The code could not be sent. Try again shortly.");
+      const failure = err instanceof OtpDeliveryError ? err : new OtpDeliveryError(503);
+      await logDeliveryFailure(failure);
+      if (!demo.show) throw new ApiError(503, deliveryFailureMessage(kind, failure.reason));
     }
   }
   if (demo.show) return { show: true, message: "Sample contact: your code is shown here" };
@@ -54,11 +59,11 @@ async function deliverOtp(kind: "phone" | "email", to: string, code: string, dem
     );
   }
   if (revealOtpCode()) return { show: true, message: "Your code is shown here" };
-  await logDeliveryFailure(503);
+  await logDeliveryFailure(new OtpDeliveryError(503, "unconfigured"));
   throw new ApiError(
     503,
     kind === "email"
-      ? "An email code cannot be sent yet. Use a South African cellphone, or connect SMTP (SMTP_HOST, SMTP_USER, SMTP_PASS)."
+      ? "An email code cannot be sent yet. Set EMAIL_PROVIDER=gmail, SMTP_USER to that Gmail address, and SMTP_PASS to a Google App Password. Or use a South African cellphone."
       : "A message provider is not connected, so a code cannot be sent.",
   );
 }

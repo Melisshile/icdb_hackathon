@@ -11,7 +11,7 @@ import { demoOtpDecision, otpIpCap, otpIssueCap, OTP_MAX_ISSUES } from "./demo-o
 import { classify } from "../../prisma/seed/classify";
 import { sampleSummary, SAMPLE_CONTRACTOR_IDS, verifyContractor } from "./cidb-verify";
 import { assertProductionEnv } from "./env";
-import { emailDeliveryReady } from "./messaging/send-otp";
+import { deliveryError, deliveryFailureMessage, emailDeliveryReady, mailerFromModule, OtpDeliveryError, resolveSmtpAccount, sendOtp } from "./messaging/send-otp";
 import { matchVacancy } from "./matching";
 import { activeLearnerKey } from "./placement";
 import { checkSaId, ageBandFor } from "./said";
@@ -566,7 +566,7 @@ test("hosted reseed only replaces sample or erased people", () => {
 });
 
 test("email delivery uses SMTP fields or a SendGrid key, not the Twilio SMS credentials", () => {
-  const keys = ["EMAIL_PROVIDER", "SMTP_HOST", "SMTP_USER", "SMTP_PASS", "EMAIL_FROM", "SENDGRID_API_KEY"] as const;
+  const keys = ["EMAIL_PROVIDER", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "EMAIL_FROM", "SENDGRID_API_KEY"] as const;
   const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   const restore = () => {
     for (const key of keys) {
@@ -592,6 +592,67 @@ test("email delivery uses SMTP fields or a SendGrid key, not the Twilio SMS cred
   } finally {
     restore();
   }
+});
+
+test("Gmail sends on port 465 and ignores spaces in an App Password", async () => {
+  const keys = ["EMAIL_PROVIDER", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "EMAIL_FROM", "SENDGRID_API_KEY"] as const;
+  const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  const restore = () => {
+    for (const key of keys) {
+      const value = saved[key];
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  };
+  try {
+    for (const key of keys) delete process.env[key];
+    process.env.EMAIL_PROVIDER = "gmail";
+    process.env.SMTP_USER = "Learner@Gmail.com";
+    process.env.SMTP_PASS = "abcd efgh ijkl mnop";
+    process.env.EMAIL_FROM = "someone-else@example.com";
+    process.env.SMTP_PORT = "587";
+    const account = resolveSmtpAccount();
+    assert.ok(account);
+    assert.equal(account?.gmail, true);
+    assert.equal(account?.host, "smtp.gmail.com");
+    assert.equal(account?.port, 465);
+    assert.equal(account?.secure, true);
+    assert.equal(account?.pass, "abcdefghijklmnop");
+    assert.equal(account?.from, "cidb LMS <learner@gmail.com>");
+    assert.equal(emailDeliveryReady(), true);
+
+    process.env.SMTP_HOST = "smtp.example.com";
+    process.env.EMAIL_PROVIDER = "";
+    process.env.SMTP_USER = "learner@gmail.com";
+    process.env.SMTP_PORT = "2525";
+    const relay = resolveSmtpAccount();
+    assert.equal(relay?.gmail, false);
+    assert.equal(relay?.host, "smtp.example.com");
+    assert.equal(relay?.port, 2525);
+    assert.equal(relay?.secure, false);
+
+    const auth = deliveryError({ code: "EAUTH", responseCode: 535 });
+    assert.equal(auth.reason, "auth");
+    assert.match(deliveryFailureMessage("email", "auth"), /App Password/);
+    const slow = deliveryError({ code: "ETIMEDOUT", responseCode: undefined });
+    assert.equal(slow.reason, "timeout");
+    assert.equal(deliveryError({ responseCode: 534 }).reason, "auth");
+    process.env.EMAIL_PROVIDER = "gmail";
+    process.env.SMTP_HOST = "";
+    process.env.SMTP_USER = "learner@gmail.com";
+    process.env.SMTP_PASS = "shortpwd";
+    await assert.rejects(() => sendOtp({ to: "learner@gmail.com", kind: "email", code: "000000" }), (err) => err instanceof OtpDeliveryError && err.reason === "auth");
+  } finally {
+    restore();
+  }
+});
+
+test("nodemailer import exposes createTransport", async () => {
+  const mod = await import("nodemailer");
+  const api = mailerFromModule(mod);
+  assert.equal(typeof api.createTransport, "function");
+  const wrapped = mailerFromModule({ default: { createTransport: api.createTransport } });
+  assert.equal(typeof wrapped.createTransport, "function");
 });
 
 test("hosted boot requires a pepper and a cron secret that differ from the session secret", () => {

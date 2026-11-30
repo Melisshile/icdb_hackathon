@@ -45,22 +45,32 @@ export function RegisterWizard(p: Props) {
   async function sendCode() {
     setErr(null);
     setBusy(true);
-    const res = await fetch("/api/auth/otp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contact }) });
-    const d = await res.json();
-    setBusy(false);
-    if (!res.ok) return setErr(d.error);
-    setOtp(d);
+    try {
+      const res = await fetch("/api/auth/otp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contact }) });
+      const d = await res.json().catch(() => null);
+      if (!res.ok || !d) return setErr(d && typeof d.error === "string" ? d.error : "The code could not be sent. Try again shortly.");
+      setOtp(d);
+    } catch {
+      setErr("The code could not be sent. Check the connection and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function acceptCode() {
     setErr(null);
     if (p.assisted) return setStep(2);
     setBusy(true);
-    const res = await fetch("/api/auth/otp-confirm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contact, code }) });
-    const d = await res.json();
-    setBusy(false);
-    if (!res.ok) return setErr(d.error);
-    setStep(2);
+    try {
+      const res = await fetch("/api/auth/otp-confirm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contact, code }) });
+      const d = await res.json().catch(() => null);
+      if (!res.ok) return setErr(d && typeof d.error === "string" ? d.error : "That code could not be checked. Try again.");
+      setStep(2);
+    } catch {
+      setErr("That code could not be checked. Check the connection and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function submit() {
