@@ -50,8 +50,8 @@ export function resolveSmtpAccount(env: NodeJS.ProcessEnv = process.env): SmtpAc
   if (provider === "sendgrid") return null;
   const gmailProvider = provider === "gmail" || provider === "google";
   let host = clean(env.SMTP_HOST).replace(/^https?:\/\//i, "").replace(/\/.*$/, "").replace(/:\d+$/, "").toLowerCase();
-  const user = addressOf(clean(env.SMTP_USER) || (gmailProvider ? clean(env.EMAIL_FROM) : ""));
-  const passRaw = clean(env.SMTP_PASS);
+  const user = addressOf(clean(env.EMAIL_USER) || clean(env.SMTP_USER) || (gmailProvider ? clean(env.EMAIL_FROM) : ""));
+  const passRaw = clean(env.EMAIL_PASS) || clean(env.SMTP_PASS);
   const gmailHost = host === "gmail" || host === "google" || host.endsWith(".gmail.com") || host.endsWith(".googlemail.com") || host === "smtp.gmail.com";
   const gmailUser = /@(gmail|googlemail)\.com$/.test(user);
   const gmail = gmailProvider || gmailHost || (gmailUser && host === "");
@@ -72,7 +72,7 @@ export function emailDeliveryReady(env: NodeJS.ProcessEnv = process.env): boolea
 
 export function deliveryFailureMessage(kind: "phone" | "email", reason: OtpFailReason): string {
   if (kind === "email" && reason === "auth") {
-    return "Gmail refused the mailbox login, so the code was not sent. SMTP_PASS must be a Google App Password: 16 letters, not the normal Gmail password.";
+    return "Gmail refused the mailbox login, so the code was not sent. EMAIL_PASS (or SMTP_PASS) must be a Google App Password: 16 letters, not the normal Gmail password.";
   }
   if (reason === "timeout") return "The message service did not answer, so the code was not sent. Try again shortly.";
   if (kind === "email") return "The code could not be sent by email. Try again shortly, or use a South African cellphone.";
@@ -100,7 +100,7 @@ function twilioReady(): boolean {
 }
 
 function sendGridReady(env: NodeJS.ProcessEnv = process.env): boolean {
-  return Boolean(clean(env.SENDGRID_API_KEY) && (clean(env.EMAIL_FROM) || clean(env.SMTP_USER)));
+  return Boolean(clean(env.SENDGRID_API_KEY) && (clean(env.EMAIL_FROM) || clean(env.EMAIL_USER) || clean(env.SMTP_USER)));
 }
 
 async function sendTwilio(input: Input): Promise<string | null> {
@@ -166,7 +166,7 @@ async function sendSmtp(input: Input, account: SmtpAccount) {
 }
 
 async function sendSendGrid(input: Input) {
-  const from = clean(process.env.EMAIL_FROM) || clean(process.env.SMTP_USER);
+  const from = clean(process.env.EMAIL_FROM) || clean(process.env.EMAIL_USER) || clean(process.env.SMTP_USER);
   let res: Response;
   try {
     res = await fetch("https://api.sendgrid.com/v3/mail/send", {

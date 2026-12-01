@@ -566,7 +566,7 @@ test("hosted reseed only replaces sample or erased people", () => {
 });
 
 test("email delivery uses SMTP fields or a SendGrid key, not the Twilio SMS credentials", () => {
-  const keys = ["EMAIL_PROVIDER", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "EMAIL_FROM", "SENDGRID_API_KEY"] as const;
+  const keys = ["EMAIL_PROVIDER", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "EMAIL_USER", "EMAIL_PASS", "EMAIL_FROM", "SENDGRID_API_KEY"] as const;
   const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   const restore = () => {
     for (const key of keys) {
@@ -595,7 +595,7 @@ test("email delivery uses SMTP fields or a SendGrid key, not the Twilio SMS cred
 });
 
 test("Gmail sends on port 465 and ignores spaces in an App Password", async () => {
-  const keys = ["EMAIL_PROVIDER", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "EMAIL_FROM", "SENDGRID_API_KEY"] as const;
+  const keys = ["EMAIL_PROVIDER", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "EMAIL_USER", "EMAIL_PASS", "EMAIL_FROM", "SENDGRID_API_KEY"] as const;
   const saved = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   const restore = () => {
     for (const key of keys) {
@@ -639,8 +639,16 @@ test("Gmail sends on port 465 and ignores spaces in an App Password", async () =
     assert.equal(deliveryError({ responseCode: 534 }).reason, "auth");
     process.env.EMAIL_PROVIDER = "gmail";
     process.env.SMTP_HOST = "";
-    process.env.SMTP_USER = "learner@gmail.com";
-    process.env.SMTP_PASS = "shortpwd";
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_PASS;
+    process.env.EMAIL_USER = "person@gmail.com";
+    process.env.EMAIL_PASS = "wxyz abcd efgh ijkl";
+    const fromVercel = resolveSmtpAccount();
+    assert.equal(fromVercel?.gmail, true);
+    assert.equal(fromVercel?.user, "person@gmail.com");
+    assert.equal(fromVercel?.pass, "wxyzabcdefghijkl");
+    assert.equal(fromVercel?.port, 465);
+    process.env.EMAIL_PASS = "shortpwd";
     await assert.rejects(() => sendOtp({ to: "learner@gmail.com", kind: "email", code: "000000" }), (err) => err instanceof OtpDeliveryError && err.reason === "auth");
   } finally {
     restore();

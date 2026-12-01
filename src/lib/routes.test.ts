@@ -79,7 +79,7 @@ test("public views drop other people's contact details", () => {
 });
 
 test("auth, profile, vacancy and sign-out routes", async () => {
-  const providerKeys = ["OTP_WEBHOOK_URL", "OTP_WEBHOOK_SECRET", "SMS_PROVIDER", "EMAIL_PROVIDER", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_PHONE_NUMBER", "SMTP_HOST", "SMTP_USER", "SMTP_PASS", "EMAIL_FROM", "OTP_DEMO_ALLOWLIST"] as const;
+  const providerKeys = ["OTP_WEBHOOK_URL", "OTP_WEBHOOK_SECRET", "SMS_PROVIDER", "EMAIL_PROVIDER", "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_PHONE_NUMBER", "SMTP_HOST", "SMTP_USER", "SMTP_PASS", "EMAIL_USER", "EMAIL_PASS", "EMAIL_FROM", "OTP_DEMO_ALLOWLIST"] as const;
   const saved: Record<string, string | undefined> = {
     VERCEL: process.env.VERCEL,
     DEMO_GATE: process.env.DEMO_GATE,

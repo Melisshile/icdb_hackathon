@@ -63,7 +63,7 @@ async function deliverOtp(kind: "phone" | "email", to: string, code: string, dem
   throw new ApiError(
     503,
     kind === "email"
-      ? "An email code cannot be sent yet. Set EMAIL_PROVIDER=gmail, SMTP_USER to that Gmail address, and SMTP_PASS to a Google App Password. Or use a South African cellphone."
+      ? "An email code cannot be sent yet. Set EMAIL_USER to the Gmail address and EMAIL_PASS to a Google App Password. Or use a South African cellphone."
       : "A message provider is not connected, so a code cannot be sent.",
   );
 }
